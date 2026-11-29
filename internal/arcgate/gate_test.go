@@ -93,11 +93,11 @@ func TestGate_StopPlainWordsAndActiveAllows(t *testing.T) {
 	vault, triggers := writeArcFixture(t)
 	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  check: plain-words\n")
 	state, logs := t.TempDir(), t.TempDir()
-	message := "The change is small. It is easy to review. " + strings.Repeat("plain ", 72)
+	message := "The change is small. It is easy to review. " + strings.Repeat("plain ", 72) + "Should we ship it?"
 	out, errText := Gate(stopInput(t, "s", message, false), vault, "stop", triggers, state, logs, time.Now())
 	assert.Empty(t, errText)
 	assert.Contains(t, out, "\"decision\":\"block\"")
-	assert.Contains(t, out, "What tripped it: no decision in the first two sentences.")
+	assert.Contains(t, out, "What tripped it: asks you something but not in the first two sentences.")
 	out, errText = Gate(stopInput(t, "s", message, true), vault, "stop", triggers, state, logs, time.Now())
 	assert.Empty(t, errText)
 	assert.Empty(t, out)
@@ -238,7 +238,7 @@ func TestGate_UnwritableStateAllows(t *testing.T) {
 }
 
 func hardMessage() string {
-	return "The change is small. It is easy to review. " + strings.Repeat("plain ", 72)
+	return "The change is small. It is easy to review. " + strings.Repeat("plain ", 251)
 }
 
 func TestGate_HardBlocksFlaggedContinuation(t *testing.T) {

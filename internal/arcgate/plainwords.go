@@ -10,6 +10,7 @@ import (
 
 var decisionCue = regexp.MustCompile("(?i)(recommend|i['’]d pick|i would pick|choose|go with|decision:|i suggest)")
 var imperative = regexp.MustCompile("(?i)(?:^|[.!?][[:space:]]+)(?:do|don't|do not)[[:space:]]+[[:alnum:]]+|(?:don't|do not)[[:space:]]+[[:alnum:]]+")
+var readerDecisionCue = regexp.MustCompile(`(?i)\b(?:ask|decide|decision|your[[:space:]]+call|need[[:space:]]+you|need[[:space:]]+your)\b`)
 var snakeCase = regexp.MustCompile("[[:alnum:]]_[[:alnum:]]")
 
 var plainWordsAllowlist = map[string]bool{
@@ -28,8 +29,9 @@ func CheckPlainWords(msg string) []string {
 	if len(tokens) > 250 {
 		flags = append(flags, fmt.Sprintf("%d words, over 250", len(tokens)))
 	}
-	if len(tokens) > 80 && !hasDecisionCue(firstTwoUnits(msg)) {
-		flags = append(flags, "no decision in the first two sentences")
+	firstTwo := firstTwoUnits(msg)
+	if len(tokens) > 80 && strings.Contains(maskCodeSpans(msg), "?") && !strings.Contains(firstTwo, "?") && !hasDecisionCue(firstTwo) {
+		flags = append(flags, "asks you something but not in the first two sentences.")
 	}
 	codeLike := 0
 	for _, token := range tokens {
@@ -53,6 +55,7 @@ func trimToken(token string) string {
 }
 
 func firstTwoUnits(msg string) string {
+	msg = maskCodeSpans(msg)
 	var units []string
 	var current strings.Builder
 	flush := func() {
@@ -111,7 +114,44 @@ func isListBullet(line string) bool {
 }
 
 func hasDecisionCue(text string) bool {
-	return decisionCue.MatchString(text) || imperative.MatchString(text)
+	return decisionCue.MatchString(text) || imperative.MatchString(text) || readerDecisionCue.MatchString(text)
+}
+
+func maskCodeSpans(msg string) string {
+	masked := []byte(msg)
+	fenced := false
+	inlineTicks := 0
+	for i := 0; i < len(msg); {
+		if msg[i] == '`' {
+			start := i
+			for i < len(msg) && msg[i] == '`' {
+				i++
+			}
+			run := i - start
+			if fenced {
+				if run >= 3 {
+					fenced = false
+				}
+			} else if inlineTicks > 0 {
+				if run == inlineTicks {
+					inlineTicks = 0
+				}
+			} else if run >= 3 {
+				fenced = true
+			} else {
+				inlineTicks = run
+			}
+			for j := start; j < i; j++ {
+				masked[j] = ' '
+			}
+			continue
+		}
+		if (fenced || inlineTicks > 0) && msg[i] != '\n' && msg[i] != '\r' {
+			masked[i] = ' '
+		}
+		i++
+	}
+	return string(masked)
 }
 
 func isCodeLike(token string) bool {

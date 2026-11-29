@@ -442,7 +442,9 @@ match sees compact JSON for `tool_input`; a `stop` match sees the last
 assistant message, falling back to the transcript. The first matching arc is
 denied or blocked once per session; later matches of that arc are allowed, and
 later triggers can still fire. A plain-words block reports its flags in the
-block reason. Firings and repeat matches are best-effort recorded in
+block reason; its decision-first flag applies only to long messages that ask a
+question outside code and bury that ask beyond the first two sentences.
+Firings and repeat matches are best-effort recorded in
 `$HOME/.vaultmind/persona-eval/arc-gate.jsonl`.
 
 #### Hard mode
