@@ -445,6 +445,30 @@ later triggers can still fire. A plain-words block reports its flags in the
 block reason. Firings and repeat matches are best-effort recorded in
 `$HOME/.vaultmind/persona-eval/arc-gate.jsonl`.
 
+#### Hard mode
+
+A Stop trigger can opt into hard mode when a rewrite must be checked before
+the session continues:
+
+```yaml
+- arc: arc-use-plain-words
+  on: stop
+  mode: hard
+  max_blocks: 3
+  check: plain-words
+```
+
+Hard mode checks the last assistant message on every Stop, including Stop
+continuations. A flagged message is blocked up to `max_blocks` times in the
+turn; the next flagged Stop is allowed. A new turn resets that count. A
+passing message is allowed. The sidecar records `deny-hard`, `allow-pass`, or
+`allow-cap` for these outcomes.
+
+RISK: a session can be held up to `max_blocks` rewrite attempts per turn, and
+hard mode also blocks Stop continuations. To turn it off, remove `mode: hard`
+so the trigger is soft again, remove the trigger from the triggers file, or
+unwire the Stop hook.
+
 To wire it by hand in `.claude/settings.json`:
 
 ```json
