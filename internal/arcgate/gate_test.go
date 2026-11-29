@@ -236,3 +236,140 @@ func TestGate_UnwritableStateAllows(t *testing.T) {
 	assert.Empty(t, out)
 	assert.Contains(t, errText, "state")
 }
+
+func hardMessage() string {
+	return "The change is small. It is easy to review. " + strings.Repeat("plain ", 72)
+}
+
+func TestGate_HardBlocksFlaggedContinuation(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: 3\n  check: plain-words\n")
+	state, logs := t.TempDir(), t.TempDir()
+	for _, active := range []bool{false, true} {
+		out, errText := Gate(stopInput(t, "hard-continuation", hardMessage(), active), vault, "stop", triggers, state, logs, testNow())
+		assert.Empty(t, errText)
+		assert.Contains(t, out, `"decision":"block"`)
+	}
+	body, err := os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(body), `"decision":"deny-hard"`))
+}
+
+func TestGate_HardAllowsPassingMessage(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  check: plain-words\n")
+	logs := t.TempDir()
+	out, errText := Gate(stopInput(t, "hard-pass", "The change is small. Do ship it today.", false), vault, "stop", triggers, t.TempDir(), logs, testNow())
+	assert.Empty(t, errText)
+	assert.Empty(t, out)
+	body, err := os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"decision":"allow-pass"`)
+}
+
+func TestGate_HardStopsAtMaxBlocksWithAllowCap(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: 3\n  check: plain-words\n")
+	state, logs := t.TempDir(), t.TempDir()
+	for i, active := range []bool{false, true, true, true} {
+		out, errText := Gate(stopInput(t, "hard-cap", hardMessage(), active), vault, "stop", triggers, state, logs, testNow())
+		assert.Empty(t, errText)
+		if i < 3 {
+			assert.Contains(t, out, `"decision":"block"`)
+		} else {
+			assert.Empty(t, out)
+		}
+	}
+	body, err := os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 3, strings.Count(string(body), `"decision":"deny-hard"`))
+	assert.Equal(t, 1, strings.Count(string(body), `"decision":"allow-cap"`))
+
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: 1\n  check: plain-words\n")
+	state, logs = t.TempDir(), t.TempDir()
+	out, errText := Gate(stopInput(t, "hard-cap-one", hardMessage(), false), vault, "stop", triggers, state, logs, testNow())
+	assert.Empty(t, errText)
+	assert.Contains(t, out, `"decision":"block"`)
+	out, errText = Gate(stopInput(t, "hard-cap-one", hardMessage(), true), vault, "stop", triggers, state, logs, testNow())
+	assert.Empty(t, errText)
+	assert.Empty(t, out)
+	body, err = os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"decision":"allow-cap"`)
+}
+
+func TestGate_HardResetsOnNewTurn(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: 3\n  check: plain-words\n")
+	state, logs := t.TempDir(), t.TempDir()
+	for i, active := range []bool{false, true, true, true} {
+		out, errText := Gate(stopInput(t, "hard-reset", hardMessage(), active), vault, "stop", triggers, state, logs, testNow())
+		require.Empty(t, errText)
+		if i < 3 {
+			assert.Contains(t, out, `"decision":"block"`)
+		} else {
+			assert.Empty(t, out, "the cap must hold within one turn")
+		}
+	}
+	out, errText := Gate(stopInput(t, "hard-reset", hardMessage(), false), vault, "stop", triggers, state, logs, testNow())
+	assert.Empty(t, errText)
+	assert.Contains(t, out, `"decision":"block"`)
+}
+
+func TestGate_SoftTriggersUnchangedByHardMode(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-half-check\n  on: stop\n  mode: soft\n  match: check\n")
+	state := t.TempDir()
+	out, errText := Gate(stopInput(t, "soft-explicit", "check", false), vault, "stop", triggers, state, t.TempDir(), testNow())
+	assert.Empty(t, errText)
+	assert.Contains(t, out, `"decision":"block"`)
+	out, errText = Gate(stopInput(t, "soft-explicit", "check", true), vault, "stop", triggers, state, t.TempDir(), testNow())
+	assert.Empty(t, errText)
+	assert.Empty(t, out)
+
+	writeTriggers(t, triggers, "- arc: arc-half-check\n  on: stop\n  mode: soft\n  match: check\n- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: 1\n  check: plain-words\n")
+	coexistState, coexistLogs := t.TempDir(), t.TempDir()
+	coexistMessage := hardMessage() + " check."
+	out, errText = Gate(stopInput(t, "coexist", coexistMessage, false), vault, "stop", triggers, coexistState, coexistLogs, testNow())
+	assert.Empty(t, errText)
+	assert.Contains(t, out, "arc-half-check")
+	out, errText = Gate(stopInput(t, "coexist", coexistMessage, true), vault, "stop", triggers, coexistState, coexistLogs, testNow())
+	assert.Empty(t, errText)
+	assert.Contains(t, out, "arc-plain")
+}
+
+func TestGate_HardWithoutCheckIsValidationError(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	for _, body := range []string{
+		"- arc: arc-plain\n  on: stop\n  mode: hard\n  match: check\n",
+		"- arc: arc-plain\n  on: stop\n  mode: loud\n  check: plain-words\n",
+		"- arc: arc-plain\n  on: stop\n  mode: hard\n  max_blocks: -1\n  check: plain-words\n",
+	} {
+		writeTriggers(t, triggers, body)
+		_, errText := Gate(stopInput(t, "validation", "check", false), vault, "stop", triggers, t.TempDir(), t.TempDir(), testNow())
+		assert.Regexp(t, "entry 0|mode|check|max_blocks", errText)
+	}
+}
+
+func TestGate_HardFailurePathsAllow(t *testing.T) {
+	vault, triggers := writeArcFixture(t)
+	writeTriggers(t, triggers, "- arc: arc-plain\n  on: stop\n  mode: hard\n  check: plain-words\n")
+	missingTranscript := filepath.Join(t.TempDir(), "missing.jsonl")
+	input, err := json.Marshal(map[string]any{"session_id": "unreadable", "transcript_path": missingTranscript})
+	require.NoError(t, err)
+	out, errText := Gate(input, vault, "stop", triggers, t.TempDir(), t.TempDir(), testNow())
+	assert.Empty(t, out)
+	assert.Contains(t, errText, "transcript")
+
+	out, errText = Gate(stopInput(t, "missing-message", "", false), vault, "stop", triggers, t.TempDir(), t.TempDir(), testNow())
+	assert.Empty(t, errText)
+	assert.Empty(t, out)
+
+	root := t.TempDir()
+	state := filepath.Join(root, "state")
+	hardDir := filepath.Join(root, "arc-gate-hard")
+	require.NoError(t, os.WriteFile(hardDir, []byte("not a directory"), 0o600))
+	out, errText = Gate(stopInput(t, "unwritable-counter", hardMessage(), false), vault, "stop", triggers, state, t.TempDir(), testNow())
+	assert.Empty(t, out)
+	assert.Contains(t, errText, "hard")
+}

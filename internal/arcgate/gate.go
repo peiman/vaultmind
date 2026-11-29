@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,11 +27,13 @@ const (
 )
 
 type Trigger struct {
-	Arc   string   `yaml:"arc"`
-	On    string   `yaml:"on"`
-	Tools []string `yaml:"tools"`
-	Match string   `yaml:"match"`
-	Check string   `yaml:"check"`
+	Arc       string   `yaml:"arc"`
+	On        string   `yaml:"on"`
+	Tools     []string `yaml:"tools"`
+	Match     string   `yaml:"match"`
+	Check     string   `yaml:"check"`
+	Mode      string   `yaml:"mode"`
+	MaxBlocks int      `yaml:"max_blocks"`
 }
 
 type arcNote struct {
@@ -92,11 +95,21 @@ type gateContext struct {
 
 func gate(input []byte, vault, event, triggersPath, stateDir, armedDir, logDir string, now time.Time, requireArm bool) (string, error) {
 	ctx, err := prepareGate(input, vault, event, triggersPath, stateDir, armedDir, requireArm)
-	if err != nil || ctx.active {
+	if err != nil {
 		return "", err
 	}
 	for _, trigger := range ctx.triggers {
+		if ctx.active && trigger.Mode != "hard" {
+			continue
+		}
 		if trigger.On != event || !triggerMatches(trigger, ctx.payload.ToolName, ctx.text) {
+			continue
+		}
+		if trigger.Mode == "hard" {
+			out, err := evaluateHardTrigger(ctx, trigger, stateDir, logDir, now)
+			if err != nil || out != "" {
+				return out, err
+			}
 			continue
 		}
 		flags, fires := triggerFlags(trigger, ctx.text)
@@ -131,9 +144,6 @@ func prepareGate(input []byte, vault, event, triggersPath, stateDir, armedDir st
 	var payload hookPayload
 	if err := json.Unmarshal(input, &payload); err != nil {
 		return gateContext{}, fmt.Errorf("invalid hook JSON: %w", err)
-	}
-	if event == eventStop && payload.StopHookActive {
-		return gateContext{active: true}, nil
 	}
 	session := sanitizeSession(payload.SessionID)
 	if session == "" {
@@ -176,11 +186,55 @@ func prepareGate(input []byte, vault, event, triggersPath, stateDir, armedDir st
 			return gateContext{}, fmt.Errorf("invalid tool_input: %w", err)
 		}
 	}
-	fired, err := readState(stateDir, session)
-	if err != nil {
-		return gateContext{}, err
+	fired := map[string]bool{}
+	if (event != eventStop || !payload.StopHookActive) && hasSoftTrigger(triggers) {
+		fired, err = readState(stateDir, session)
+		if err != nil {
+			return gateContext{}, err
+		}
 	}
-	return gateContext{payload: payload, triggers: triggers, arcs: arcs, fired: fired, session: session, text: text}, nil
+	return gateContext{payload: payload, triggers: triggers, arcs: arcs, fired: fired, session: session, text: text, active: event == eventStop && payload.StopHookActive}, nil
+}
+
+func hasSoftTrigger(triggers []Trigger) bool {
+	for _, trigger := range triggers {
+		if trigger.Mode != "hard" {
+			return true
+		}
+	}
+	return false
+}
+
+func evaluateHardTrigger(ctx gateContext, trigger Trigger, stateDir, logDir string, now time.Time) (string, error) {
+	dir := hardDirFor(stateDir)
+	count, err := readHardCount(dir, ctx.session, trigger.Arc)
+	if err != nil {
+		return "", err
+	}
+	if !ctx.active {
+		count = 0
+		if err := writeHardCount(dir, ctx.session, trigger.Arc, count); err != nil {
+			return "", err
+		}
+	}
+	flags, flagged := triggerFlags(trigger, ctx.text)
+	if !flagged {
+		writeSidecar(logDir, now, ctx.session, trigger, flags, "allow-pass")
+		return "", nil
+	}
+	if count >= trigger.MaxBlocks {
+		writeSidecar(logDir, now, ctx.session, trigger, flags, "allow-cap")
+		return "", nil
+	}
+	arcText, title, err := readArc(ctx.arcs[trigger.Arc])
+	if err != nil {
+		return "", err
+	}
+	if err := writeHardCount(dir, ctx.session, trigger.Arc, count+1); err != nil {
+		return "", err
+	}
+	writeSidecar(logDir, now, ctx.session, trigger, flags, "deny-hard")
+	return marshalStop(blockReason(title, trigger.Arc, arcText, flags)), nil
 }
 
 func triggerFlags(trigger Trigger, text string) ([]string, bool) {
@@ -216,8 +270,21 @@ func loadTriggers(path string, arcs map[string]arcNote) ([]Trigger, error) {
 		if trigger.On != eventPreToolUse && trigger.On != eventStop {
 			return nil, fmt.Errorf("%s: on must be pretooluse or stop", where)
 		}
+		if trigger.Mode != "" && trigger.Mode != "soft" && trigger.Mode != "hard" {
+			return nil, fmt.Errorf("%s: mode must be soft or hard", where)
+		}
+		if trigger.MaxBlocks < 0 {
+			return nil, fmt.Errorf("%s: max_blocks must be non-negative", where)
+		}
+		if trigger.Mode == "hard" && trigger.MaxBlocks == 0 {
+			trigger.MaxBlocks = 3
+			triggers[i] = trigger
+		}
 		if (trigger.Match == "") == (trigger.Check == "") {
 			return nil, fmt.Errorf("%s: exactly one of match or check is required", where)
+		}
+		if trigger.Mode == "hard" && trigger.Check == "" {
+			return nil, fmt.Errorf("%s: hard mode requires check", where)
 		}
 		if trigger.Check != "" && (trigger.Check != "plain-words" || trigger.On != eventStop) {
 			return nil, fmt.Errorf("%s: check must be plain-words and is valid only with on: stop", where)
@@ -433,6 +500,63 @@ func armedDirFor(stateDir string) string {
 		return ""
 	}
 	return filepath.Join(filepath.Dir(stateDir), "arc-gate-armed")
+}
+
+func hardDirFor(stateDir string) string {
+	if stateDir == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(stateDir), "arc-gate-hard")
+}
+
+func hardCountPath(dir, session, arc string) string {
+	return filepath.Join(dir, sanitizeSession(session)+"--"+sanitizeSession(arc))
+}
+
+func readHardCount(dir, session, arc string) (int, error) {
+	if dir == "" {
+		return 0, fmt.Errorf("hard counter directory is unavailable")
+	}
+	body, err := os.ReadFile(hardCountPath(dir, session, arc)) // #nosec G304,G703 -- session and arc are sanitized state keys
+	if os.IsNotExist(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("cannot read hard counter: %w", err)
+	}
+	count, err := strconv.Atoi(strings.TrimSpace(string(body)))
+	if err != nil || count < 0 {
+		return 0, fmt.Errorf("invalid hard counter")
+	}
+	return count, nil
+}
+
+func writeHardCount(dir, session, arc string, count int) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("cannot create hard counter directory: %w", err)
+	}
+	name := sanitizeSession(session) + "--" + sanitizeSession(arc)
+	tmp, err := os.CreateTemp(dir, "."+name+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("cannot create hard counter temporary file: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("cannot set hard counter permissions: %w", err)
+	}
+	if _, err := tmp.WriteString(strconv.Itoa(count) + "\n"); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("cannot write hard counter: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("cannot close hard counter: %w", err)
+	}
+	if err := os.Rename(tmpName, hardCountPath(dir, session, arc)); err != nil {
+		return fmt.Errorf("cannot install hard counter: %w", err)
+	}
+	return nil
 }
 
 func readMarker(dir, session string) (bool, error) {
