@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `vaultmind arc gate` supports opt-in hard Stop triggers with bounded rewrite blocking and pass/cap sidecar decisions.
+- `vaultmind arc gate` delivers a matching arc at the moment of a PreToolUse or Stop action, with once-per-session state, an opt-in plain-words check that only flags long messages when they ask a question whose decision is buried, and a best-effort evaluation sidecar log. The helper is embedded for installation but is not registered by the default hook wiring.
+- `vaultmind arc gate --arm` records post-compaction sessions, and `VAULTMIND_ARC_GATE_REQUIRE_ARM=1` can keep the gate silent until that first compaction arm.
+
+### Fixed
+
+- Arc trigger load and validation failures now write a `load-error` sidecar line with the error while still allowing the action; missing default trigger files remain unlogged, and arc block reasons no longer produce double periods.
+
 ## [0.10.33] - 2026-11-28
 
 Arcs whose principle sits under a `## The Principle` heading now arrive as that principle after a compaction, not as the opening lines of their story. In one 30-arc identity vault this was 11 arcs.
