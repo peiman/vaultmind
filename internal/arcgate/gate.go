@@ -265,7 +265,7 @@ func triggerFlags(trigger Trigger, text string) ([]string, bool) {
 func blockReason(title, arc string, text string, flags []string) string {
 	reason := fmt.Sprintf("Before this step, your arc %s (%s):\n", title, arc)
 	if len(flags) > 0 {
-		reason += "What tripped it: " + strings.Join(flags, "; ") + ".\n"
+		reason += "What tripped it: " + strings.TrimRight(strings.Join(flags, "; "), ".") + ".\n"
 	}
 	return reason + text + "\nIf it does not apply here, say why and continue."
 }

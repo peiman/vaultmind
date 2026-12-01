@@ -255,6 +255,14 @@ func TestGate_LoadErrorSidecarWriteFailureStaysSilent(t *testing.T) {
 	assert.NotContains(t, errText, "arc-gate.jsonl")
 }
 
+func TestBlockReason_EndsWithSingleperiod(t *testing.T) {
+	reason := blockReason("Title", "arc", "body", []string{"asks you something but not in the first two sentences."})
+	assert.Contains(t, reason, "What tripped it: asks you something but not in the first two sentences.\n")
+	assert.NotContains(t, reason, "sentences..")
+	reason = blockReason("Title", "arc", "body", []string{"asks you something"})
+	assert.Contains(t, reason, "What tripped it: asks you something.\n")
+}
+
 func TestGate_ValidationErrorsNameEntryAndArc(t *testing.T) {
 	vault, triggers := writeArcFixture(t)
 	for _, body := range []string{

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Arc trigger load and validation failures now write a `load-error` sidecar line with the error while still allowing the action; missing default trigger files remain unlogged.
+- Arc trigger load and validation failures now write a `load-error` sidecar line with the error while still allowing the action; missing default trigger files remain unlogged, and arc block reasons no longer produce double periods.
 
 ## [0.10.33] - 2026-11-28
 
