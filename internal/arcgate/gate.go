@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -51,6 +52,16 @@ type hookPayload struct {
 	TranscriptPath       string          `json:"transcript_path"`
 }
 
+type triggerLoadError struct {
+	err     error
+	session string
+	log     bool
+}
+
+func (e triggerLoadError) Error() string { return e.err.Error() }
+
+func (e triggerLoadError) Unwrap() error { return e.err }
+
 // Gate evaluates one hook payload. Failures are represented by empty stdout and
 // a diagnostic string; callers should write the diagnostic to stderr and still
 // exit successfully.
@@ -96,6 +107,10 @@ type gateContext struct {
 func gate(input []byte, vault, event, triggersPath, stateDir, armedDir, logDir string, now time.Time, requireArm bool) (string, error) {
 	ctx, err := prepareGate(input, vault, event, triggersPath, stateDir, armedDir, requireArm)
 	if err != nil {
+		var loadErr triggerLoadError
+		if errors.As(err, &loadErr) && loadErr.log {
+			writeLoadErrorSidecar(logDir, now, loadErr.session, event, loadErr.Error())
+		}
 		return "", err
 	}
 	for _, trigger := range ctx.triggers {
@@ -166,15 +181,17 @@ func prepareGate(input []byte, vault, event, triggersPath, stateDir, armedDir st
 	if err != nil {
 		return gateContext{}, err
 	}
+	explicitTriggers := triggersPath != ""
 	if triggersPath == "" {
 		triggersPath = os.Getenv("VAULTMIND_ARC_TRIGGERS")
+		explicitTriggers = triggersPath != ""
 		if triggersPath == "" {
 			triggersPath = filepath.Join(vault, ".vaultmind", "arc-triggers.yaml")
 		}
 	}
 	triggers, err := loadTriggers(triggersPath, arcs)
 	if err != nil {
-		return gateContext{}, err
+		return gateContext{}, triggerLoadError{err: err, session: session, log: explicitTriggers || !errors.Is(err, fs.ErrNotExist)}
 	}
 	text, err := hookText(event, payload)
 	if err != nil {
@@ -664,6 +681,30 @@ func writeSidecar(dir string, now time.Time, session string, trigger Trigger, fl
 		Flags     []string `json:"flags,omitempty"`
 		Decision  string   `json:"decision"`
 	}{now.Format(time.RFC3339), session, trigger.Arc, trigger.On, triggerRule(trigger), flags, decision}
+	body, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "arc-gate.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 -- dir is explicit sidecar storage
+	if err != nil {
+		return
+	}
+	_, _ = f.Write(append(body, '\n'))
+	_ = f.Close()
+}
+
+func writeLoadErrorSidecar(dir string, now time.Time, session, event, message string) {
+	if dir == "" {
+		return
+	}
+	_ = os.MkdirAll(dir, 0o700)
+	entry := struct {
+		Timestamp string `json:"timestamp"`
+		SessionID string `json:"session_id"`
+		Event     string `json:"event"`
+		Decision  string `json:"decision"`
+		Error     string `json:"error"`
+	}{now.Format(time.RFC3339), session, event, "load-error", message}
 	body, err := json.Marshal(entry)
 	if err != nil {
 		return

@@ -182,6 +182,79 @@ func TestGate_FailurePathsAllowWithDiagnostic(t *testing.T) {
 	}
 }
 
+func TestGate_LoadErrorWritesSidecarLine(t *testing.T) {
+	vault, _ := writeArcFixture(t)
+	badYAML := filepath.Join(t.TempDir(), "bad.yaml")
+	writeTriggers(t, badYAML, "- arc: [bad\n")
+	unknownArc := filepath.Join(t.TempDir(), "unknown.yaml")
+	writeTriggers(t, unknownArc, "- arc: missing\n  on: stop\n  match: check\n")
+	hardWithoutCheck := filepath.Join(t.TempDir(), "hard.yaml")
+	writeTriggers(t, hardWithoutCheck, "- arc: arc-half-check\n  on: stop\n  mode: hard\n  match: check\n")
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "explicit missing triggers path", path: filepath.Join(t.TempDir(), "missing.yaml")},
+		{name: "bad YAML", path: badYAML},
+		{name: "hard without check", path: hardWithoutCheck},
+		{name: "unknown arc id", path: unknownArc},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			logs := t.TempDir()
+			out, errText := Gate(stopInput(t, "load-error-session", "check", false), vault, "stop", tc.path, t.TempDir(), logs, testNow())
+			assert.Empty(t, out)
+			assert.NotEmpty(t, errText)
+			body, err := os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+			require.NoError(t, err)
+			lines := strings.Split(strings.TrimSpace(string(body)), "\n")
+			require.Len(t, lines, 1)
+			var entry map[string]any
+			require.NoError(t, json.Unmarshal([]byte(lines[0]), &entry))
+			assert.Equal(t, "load-error", entry["decision"])
+			assert.Equal(t, "stop", entry["event"])
+			assert.Equal(t, "load-error-session", entry["session_id"])
+			assert.NotEmpty(t, entry["error"])
+		})
+	}
+}
+
+func TestGate_MissingDefaultTriggersWritesNoSidecar(t *testing.T) {
+	vault, _ := writeArcFixture(t)
+	t.Setenv("VAULTMIND_ARC_TRIGGERS", "")
+	logs := t.TempDir()
+	out, errText := Gate(stopInput(t, "default-missing", "check", false), vault, "stop", "", t.TempDir(), logs, testNow())
+	assert.Empty(t, out)
+	assert.NotEmpty(t, errText)
+	_, err := os.Stat(filepath.Join(logs, "arc-gate.jsonl"))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestGate_MissingEnvTriggersWritesSidecar(t *testing.T) {
+	vault, _ := writeArcFixture(t)
+	missing := filepath.Join(t.TempDir(), "missing.yaml")
+	t.Setenv("VAULTMIND_ARC_TRIGGERS", missing)
+	logs := t.TempDir()
+	out, errText := Gate(stopInput(t, "env-missing", "check", false), vault, "stop", "", t.TempDir(), logs, testNow())
+	assert.Empty(t, out)
+	assert.NotEmpty(t, errText)
+	body, err := os.ReadFile(filepath.Join(logs, "arc-gate.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(body), "\n"))
+	assert.Contains(t, string(body), `"decision":"load-error"`)
+}
+
+func TestGate_LoadErrorSidecarWriteFailureStaysSilent(t *testing.T) {
+	vault, _ := writeArcFixture(t)
+	missing := filepath.Join(t.TempDir(), "missing.yaml")
+	logFile := filepath.Join(t.TempDir(), "not-a-directory")
+	require.NoError(t, os.WriteFile(logFile, []byte("file"), 0o600))
+	out, errText := Gate(stopInput(t, "write-failure", "check", false), vault, "stop", missing, t.TempDir(), logFile, testNow())
+	assert.Empty(t, out)
+	assert.NotEmpty(t, errText)
+	assert.NotContains(t, errText, "arc-gate.jsonl")
+}
+
 func TestGate_ValidationErrorsNameEntryAndArc(t *testing.T) {
 	vault, triggers := writeArcFixture(t)
 	for _, body := range []string{

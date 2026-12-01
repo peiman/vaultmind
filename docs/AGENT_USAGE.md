@@ -446,6 +446,9 @@ block reason; its decision-first flag applies only to long messages that ask a
 question outside code and bury that ask beyond the first two sentences.
 Firings and repeat matches are best-effort recorded in
 `$HOME/.vaultmind/persona-eval/arc-gate.jsonl`.
+If a configured triggers file cannot be loaded or validated, the gate records a
+`load-error` decision with an `error` field in that sidecar and still allows the
+action; a missing default triggers file is not logged.
 
 #### Hard mode
 
