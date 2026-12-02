@@ -41,6 +41,14 @@ updates:
       go-dependencies:
         patterns:
           - "*"
+        # The embedding stack arrives in its own PRs, never inside the group:
+        # hugot v0.9 reached main inside a grouped bump (#492) with no embedding
+        # check. Run the BGE-M3 parity harness (docs/testing.md) before merging
+        # any of these.
+        exclude-patterns:
+          - "github.com/knights-analytics/hugot"
+          - "github.com/gomlx/*"
+          - "github.com/microsoft/onnxruntime/*"
         update-types:
           - "minor"
           - "patch"
