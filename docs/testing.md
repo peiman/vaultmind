@@ -322,6 +322,42 @@ func TestNewFeatureStructure(t *testing.T) {
 - **ADR-003:** Dependency Injection Over Mocking (.ckeletin/docs/adr/003-dependency-injection-over-mocking.md)
 - **Testify Assertions:** [testify/assert](https://github.com/stretchr/testify)
 
+## BGE-M3 dependency parity
+
+The BGE-M3 parity harness is excluded from normal checks by the `parity` build
+tag and also skips unless `VAULTMIND_PARITY_OUT` or
+`VAULTMIND_PARITY_BASELINE` is set. It reads only the eight Markdown notes in
+`test/fixtures/testvault`, exercises both `Embed` and `EmbedFull`, and records
+dense, sparse, and per-token ColBERT vectors. It skips when the model is absent
+from `~/.vaultmind/models`; set `VAULTMIND_PARITY_MODEL_CACHE` for another
+model-cache directory.
+
+Create an old-dependency baseline and compare the current dependencies with ORT:
+
+```bash
+CGO_LDFLAGS="-L$(pwd)/lib" \
+  VAULTMIND_PARITY_OUT=/tmp/bge-m3-old-ort.json \
+  go test -modfile=/path/to/old.mod -tags "dev ORT parity" -count=1 \
+  -run '^TestBGEM3DependencyParity$' -timeout 60m -v ./internal/embedding
+
+CGO_LDFLAGS="-L$(pwd)/lib" \
+  VAULTMIND_PARITY_BASELINE=/tmp/bge-m3-old-ort.json \
+  go test -tags "dev ORT parity" -count=1 \
+  -run '^TestBGEM3DependencyParity$' -timeout 60m -v ./internal/embedding
+```
+
+For the pure-Go backend, omit `ORT` and `CGO_LDFLAGS`. Set
+`VAULTMIND_PARITY_N=3` on both commands to limit the slow run to the first
+three sorted fixture notes. The old module's sum file must sit beside its mod
+file with the matching base name. The comparison fails below dense cosine
+0.9999, when sparse token sets differ, above sparse weight difference 1e-4,
+when ColBERT token counts differ, or above ColBERT difference 1e-4.
+
+Normal test runs also check the embedding-stack versions against the verified
+pin file and fail on any drift in the listed modules, including transitive
+dependencies. Update the pin only after running this harness and recording the
+numbers in the PR.
+
 ## FAQ
 
 ### Q: When should I use golden files vs assertions?

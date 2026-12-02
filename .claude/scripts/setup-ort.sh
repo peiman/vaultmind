@@ -41,7 +41,7 @@ FAILED=0
 echo "ORT build setup for $PROJECT_DIR"
 echo ""
 
-# Resolve the dependency explicitly: hugot v0.8.1 uses go-huggingface's Go
+# Resolve the dependency explicitly: hugot v0.9.0 uses go-huggingface's Go
 # tokenizer for every backend. Older hugot versions used daulet's native one.
 # Use the selected module version, which can be higher than hugot's requirement.
 if ! HUGOT_GOMOD="$(go list -m -f '{{.GoMod}}' github.com/knights-analytics/hugot)" || [ ! -f "$HUGOT_GOMOD" ]; then
@@ -71,8 +71,8 @@ if [ "${1:-}" = "--tokenizers-version" ]; then
   exit 0
 fi
 
-# Minimum ONNX Runtime: microsoft/onnxruntime/go (pinned via hugot 0.8.1) requests
-# ORT API 29, first shipped in ONNX Runtime 1.29. Keep in step with the bundled
+# Minimum ONNX Runtime for the source-build path remains the oldest version
+# verified here with BGE-M3. Release archives use the separately checksummed
 # ORT_VERSION in .github/workflows/ci.yml.
 ORT_MIN_VERSION="1.29.0"
 
@@ -130,10 +130,9 @@ if [ -z "$ORT_LIB_DIR" ]; then
   FAILED=1
 else
   echo "$PASS $ORT_LIB_DIR/$DYLIB"
-  # The runtime must be new enough for the Go binding hugot pins. With an older
-  # one the build succeeds and every BGE-M3 session then fails at startup:
-  # "The requested API version [29] is not available ... ORT Version is:
-  # 1.25.0" (#148). Checked here, where it is still a setup problem.
+  # The runtime must be new enough for the BGE-M3 stack. With an older one the
+  # build succeeds and every session then fails at startup (#148). Check it
+  # here, where it is still an actionable setup problem.
   ORT_FOUND_VERSION="$(ort_version_in "$ORT_LIB_DIR")"
   if [ -z "$ORT_FOUND_VERSION" ]; then
     echo "  ⚠ could not read the libonnxruntime version in $ORT_LIB_DIR — needs >= $ORT_MIN_VERSION"
