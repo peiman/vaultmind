@@ -1,0 +1,11 @@
+# Update this file only after running the parity harness in docs/testing.md
+# ("BGE-M3 dependency parity") and recording the numbers in the PR.
+github.com/knights-analytics/hugot v0.9.0
+github.com/gomlx/go-huggingface v0.4.40
+github.com/gomlx/gomlx v0.28.39
+github.com/gomlx/onnx-gomlx v0.5.36
+github.com/microsoft/onnxruntime/go v0.0.0-20261117191608-63163cb01727
+github.com/gomlx/compute v0.1.33
+github.com/gomlx/compute-onnx v0.1.33
+github.com/gomlx/go-xla v0.4.33
+github.com/knights-analytics/ortgenai v0.3.6

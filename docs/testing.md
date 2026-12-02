@@ -353,6 +353,11 @@ file with the matching base name. The comparison fails below dense cosine
 0.9999, when sparse token sets differ, above sparse weight difference 1e-4,
 when ColBERT token counts differ, or above ColBERT difference 1e-4.
 
+Normal test runs also check the embedding-stack versions against the verified
+pin file and fail on any drift in the listed modules, including transitive
+dependencies. Update the pin only after running this harness and recording the
+numbers in the PR.
+
 ## FAQ
 
 ### Q: When should I use golden files vs assertions?
