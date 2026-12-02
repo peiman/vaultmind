@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The BGE-M3 backend moved from hugot v0.8.6 to v0.9.0 and go-huggingface v0.4.32 to v0.4.40. The new dependency-parity check measured exact output parity: across all eight fixture notes on ORT, and the first three on the pure-Go backend, dense cosine was 1.0, dense/sparse/ColBERT maximum absolute differences were 0, and sparse token sets and ColBERT token counts were unchanged. The check is build-tagged and environment-gated, so normal test runs do not load the model. The Dependabot hold on go-huggingface is lifted.
+
 ## [0.10.33] - 2026-11-28
 
 Arcs whose principle sits under a `## The Principle` heading now arrive as that principle after a compaction, not as the opening lines of their story. In one 30-arc identity vault this was 11 arcs.
