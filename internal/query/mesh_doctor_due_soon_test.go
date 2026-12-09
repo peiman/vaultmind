@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,25 +20,32 @@ func dueSoonInput(t *testing.T, age time.Duration) MeshDoctorInput {
 	signed := time.Unix(1_700_000_000, 0)
 	rootPub, rootPriv := lowEntropyKey(t, "due-soon-root")
 	memberPub, memberPriv := lowEntropyKey(t, "due-soon-member")
-	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub,
-		signed, signed.Add(365*24*time.Hour))
+	raw, _ := buildSignedRegistryWindowAtEpoch(t, rootPub, rootPriv, "mira", memberPub,
+		signed, signed.Add(365*24*time.Hour), 13)
 	return MeshDoctorInput{
-		KeyPath:       filepath.Join(t.TempDir(), "k.key"),
-		SocketPath:    filepath.Join(t.TempDir(), "missing.sock"),
-		Slug:          "mira",
-		Now:           signed.Add(age),
-		Signer:        &stubSigner{priv: memberPriv},
-		RegistryBytes: raw,
-		MaxStaleness:  30 * 24 * time.Hour,
+		KeyPath:        filepath.Join(t.TempDir(), "k.key"),
+		SocketPath:     filepath.Join(t.TempDir(), "missing.sock"),
+		Slug:           "mira",
+		Now:            signed.Add(age),
+		Signer:         &stubSigner{priv: memberPriv},
+		RegistryBytes:  raw,
+		RegistrySource: "/x/registry.json",
+		MaxStaleness:   30 * 24 * time.Hour,
 	}
 }
 
 func TestMeshDoctor_WarnsInsideTheLastWeek(t *testing.T) {
 	mi, err := BuildMeshIdentity(context.Background(), dueSoonInput(t, 25*24*time.Hour))
 	require.NoError(t, err)
-	assert.Contains(t, mi.Warnings, fmt.Sprintf(WarnMeshRegistryDueSoonFmt, 5),
-		"five days before the hub drops signed posts is when someone must act")
-	assert.NotContains(t, mi.Warnings, WarnMeshRegistryStale, "not lapsed yet")
+	warning := strings.Join(mi.Warnings, "\n")
+	assert.Contains(t, warning, "/x/registry.json")
+	assert.Contains(t, warning, "epoch 13")
+	assert.Contains(t, warning, "5 day(s) left")
+	assert.Equal(t, "/x/registry.json", mi.RegistrySource)
+	assert.Equal(t, 13, mi.RegistryEpoch)
+	assert.Equal(t, time.Unix(1_700_000_000, 0).UTC().Format(time.RFC3339), mi.RegistryValidFrom)
+	assert.NotContains(t, warning, "the registry has 5 day(s) left")
+	assert.NotContains(t, warning, "past the hub's freshness bound", "not lapsed yet")
 }
 
 func TestMeshDoctor_QuietOutsideTheLastWeek(t *testing.T) {
@@ -53,6 +59,22 @@ func TestMeshDoctor_QuietOutsideTheLastWeek(t *testing.T) {
 func TestMeshDoctor_LapsedIsStaleNotDueSoon(t *testing.T) {
 	mi, err := BuildMeshIdentity(context.Background(), dueSoonInput(t, 31*24*time.Hour))
 	require.NoError(t, err)
-	assert.Contains(t, mi.Warnings, WarnMeshRegistryStale)
-	assert.NotContains(t, strings.Join(mi.Warnings, "\n"), "day(s) left")
+	warning := strings.Join(mi.Warnings, "\n")
+	assert.Contains(t, warning, "/x/registry.json")
+	assert.Contains(t, warning, "epoch 13")
+	assert.Contains(t, warning, "past the hub's freshness bound")
+	assert.NotContains(t, warning, "day(s) left")
+}
+
+func TestMeshDoctor_DaemonServedRegistryNamesDaemonSource(t *testing.T) {
+	in := dueSoonInput(t, 25*24*time.Hour)
+	in.RegistryBytes = nil
+	in.RegistrySource = ""
+	in.Daemon = &stubDaemon{directory: dueSoonInput(t, 0).RegistryBytes, whoamiOK: true}
+
+	mi, err := BuildMeshIdentity(context.Background(), in)
+	require.NoError(t, err)
+	assert.Equal(t, "daemon", mi.RegistrySource)
+	assert.Equal(t, 13, mi.RegistryEpoch)
+	assert.Contains(t, strings.Join(mi.Warnings, "\n"), "the registry copy at daemon")
 }

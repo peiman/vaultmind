@@ -240,6 +240,7 @@ func applyOfflineRegistry(in *query.MeshDoctorInput, registryFlag string) (bool,
 		return false, fmt.Errorf("%s: %w", meshDoctorErrRegistry, err)
 	}
 	in.RegistryBytes = raw
+	in.RegistrySource = registryFlag
 	return true, nil
 }
 

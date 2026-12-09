@@ -27,6 +27,16 @@ func Freshness(env SignedRegistry) (validFrom, validUntil int64, err error) {
 	return w.ValidFrom, w.ValidUntil, nil
 }
 
+// Epoch reports the registry's monotonic anti-rollback epoch without verifying
+// the root signature, matching Freshness's deliberately clock-only boundary.
+func Epoch(env SignedRegistry) (int, error) {
+	var w wireRegistry
+	if uerr := json.Unmarshal(env.Registry, &w); uerr != nil {
+		return 0, fmt.Errorf("registry: decode registry body for epoch: %w", uerr)
+	}
+	return w.Epoch, nil
+}
+
 // IsStaleAt reports whether a registry is past maxStaleness or past its
 // valid_until at now, mirroring VerifyAndLoad's freshness rule (both bounds
 // INCLUSIVE) so a local prediction and the daemon's verdict cannot disagree
