@@ -589,6 +589,18 @@ func TestRegistryMaxStaleness_PerAgentBeatsTopLevel(t *testing.T) {
 		"the agent's own declared bound must win, exactly like registry_path and daemon_url")
 }
 
+func TestApplyOfflineRegistryRecordsRegistrySource(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "registry.json")
+	require.NoError(t, os.WriteFile(path, []byte("registry"), 0o600))
+
+	in := &query.MeshDoctorInput{}
+	present, err := applyOfflineRegistry(in, path)
+	require.NoError(t, err)
+	require.True(t, present)
+	require.Equal(t, path, in.RegistrySource)
+}
+
 // VERIFICATION-REVIEW FINDING: applyOfflineRegistry set RegistryUnread and
 // returned registryPresent=false, so with no key, no anchor, no flag and an
 // unreachable daemon the whole section was omitted — the new warning computed

@@ -95,6 +95,5 @@ func TestMeshDoctor_UnpinnedValidSignatureIsNotReportedInconsistentBecauseItIsOl
 	})
 	require.NoError(t, err)
 	require.NotContains(t, mi.Warnings, WarnMeshSelfConsistencyFailed)
-	require.NotContains(t, mi.Warnings, WarnMeshRegistryStale,
-		"17 days into a declared 30-day bound is not stale")
+	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
 }

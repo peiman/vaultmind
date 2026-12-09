@@ -105,9 +105,10 @@ const (
 	// WarnMeshRegistryNotSigned: the bytes are not a signed-registry envelope
 	// at all. Live 2026-09-22: agents.yaml (the roster) passed as the registry
 	// was reported as a bad signature, which sends the reader hunting tampering.
-	// WarnMeshRegistryDueSoonFmt: inside the last week before the DECLARED
-	// hub bound. When it lapses the hub drops signed posts; it does not queue.
-	WarnMeshRegistryDueSoonFmt = "the registry has %d day(s) left before the hub starts dropping signed posts — re-sign and deploy it now"
+	// These warnings name the local copy and epoch because #501 showed that a
+	// stale local copy can be mistaken for the hub's current registry, causing
+	// an urgent and needless re-sign when the hub already has a newer epoch.
+	WarnMeshRegistryDueSoonFmt = "the registry copy at %s (epoch %d) has %d day(s) left before the hub refuses it — if the hub already runs a newer epoch, update this copy; otherwise re-sign and deploy"
 	WarnMeshRegistryNotSigned  = "the registry file is not a readable signed registry (truncated, corrupt, or not a registry at all — " +
 		"agents.yaml is the roster, not the registry); point --mesh-registry at the file its registry_path names, " +
 		"or fetch <daemon_url>/.well-known/vaultmind-directory"
@@ -130,7 +131,7 @@ const (
 	// present-tense "sends are refused" that is false most days trains people
 	// to filter the one day it is true.
 	WarnMeshRegistryAging = "the registry is older than doctor's conservative 24h default and the hub's bound is NOT declared — declare registry_max_staleness_secs in agents.yaml so this can be judged"
-	// WarnMeshRegistryStale: the registry verifies against its root but is
+	// WarnMeshRegistryStaleFmt: the registry verifies against its root but is
 	// older than the freshness bound. Named separately from Unverifiable
 	// because the fix is different (re-sign and redeploy, not investigate a
 	// bad signature) and because the SYMPTOM is invisible from inside: reads,
@@ -141,7 +142,7 @@ const (
 	// freshness question was never asked. Named because "disabled" and
 	// "healthy" printed identically — the same reasoning that produced
 	// WarnMeshHeartbeatUnresolved: a check that cannot run is not a pass.
-	WarnMeshRegistryStale = "the registry is past its freshness bound — signed SENDS will be refused while reads keep working; re-sign and redeploy it"
+	WarnMeshRegistryStaleFmt = "the registry copy at %s (epoch %d) is past the hub's freshness bound — if the hub already runs a newer epoch, update this copy; otherwise signed sends are refused: re-sign and deploy"
 	// WarnMeshHeartbeatUnresolved: the check could not run. Rendering silence
 	// (or a filesystem verdict) here is how a seven-day-dead watcher reported
 	// "not found" — the checker had no path and never looked.
@@ -194,6 +195,7 @@ type MeshDoctorInput struct {
 	PinnedRootOrigin string
 	NetworkID        string
 	RegistryBytes    []byte // offline registry override (--mesh-registry); else fetched
+	RegistrySource   string // path for an operator copy, or "daemon" for fetched bytes
 	// MaxStaleness is the DECLARED hub bound. Zero means undeclared, in which
 	// case doctor falls back to its conservative default and says so rather
 	// than asserting a refusal date it cannot know.
@@ -250,7 +252,10 @@ type DoctorMeshIdentity struct {
 	// undisclosed path is exactly how a wrong directory stayed wrong for months.
 	WatcherHeartbeatPath string `json:"watcher_heartbeat_path,omitempty"`
 	// WatcherRearmed is false when lastwake postdates lastarm (see checkRearm).
-	WatcherRearmed bool `json:"watcher_rearmed"`
+	WatcherRearmed    bool   `json:"watcher_rearmed"`
+	RegistrySource    string `json:"registry_source,omitempty"`
+	RegistryEpoch     int    `json:"registry_epoch,omitempty"`
+	RegistryValidFrom string `json:"registry_valid_from,omitempty"`
 
 	// Warnings each also drive an envelope.AddWarning in the cmd layer.
 	Warnings []string `json:"warnings,omitempty"`
@@ -287,7 +292,7 @@ func BuildMeshIdentity(ctx context.Context, in MeshDoctorInput) (*DoctorMeshIden
 	mi.SignerReachable = signerReachable(in.SocketPath)
 
 	// Tier 3 first (daemon reachability) so tier-2 can reuse a fetched registry.
-	registryBytes := evaluateTier3(ctx, mi, in)
+	registryBytes := evaluateTier3(ctx, mi, &in)
 
 	// Tier 2 — authenticity.
 	evaluateTier2(ctx, mi, in, registryBytes)
@@ -342,15 +347,23 @@ func checkRegistryFreshness(mi *DoctorMeshIdentity, in MeshDoctorInput, regBytes
 		mi.addWarning(unverifiableWarning(in))
 		return
 	}
+	epoch, err := registry.Epoch(env)
+	if err != nil {
+		mi.addWarning(unverifiableWarning(in))
+		return
+	}
+	mi.RegistrySource = registryWarningSource(in.RegistrySource)
+	mi.RegistryEpoch = epoch
+	mi.RegistryValidFrom = time.Unix(validFrom, 0).UTC().Format(time.RFC3339)
 	// The DECLARED bound decides the refusal verdict; the hardcoded default is
 	// only ever an early-warning heuristic and must be worded as one.
 	if in.MaxStaleness > 0 {
 		if registry.IsStaleAt(validFrom, validUntil, now, in.MaxStaleness) {
-			mi.addWarning(WarnMeshRegistryStale)
+			mi.addWarning(fmt.Sprintf(WarnMeshRegistryStaleFmt, mi.RegistrySource, mi.RegistryEpoch))
 			return
 		}
 		if left := time.Unix(validFrom, 0).Add(in.MaxStaleness).Sub(now); left <= registryDueSoon {
-			mi.addWarning(fmt.Sprintf(WarnMeshRegistryDueSoonFmt, int(left/(24*time.Hour))))
+			mi.addWarning(fmt.Sprintf(WarnMeshRegistryDueSoonFmt, mi.RegistrySource, mi.RegistryEpoch, int(left/(24*time.Hour))))
 		}
 		return
 	}
@@ -368,6 +381,25 @@ func unverifiableWarning(in MeshDoctorInput) string {
 		return WarnMeshSelfConsistencyFailed
 	}
 	return WarnMeshUnverifiable
+}
+
+func registryWarningSource(source string) string {
+	if source == "" {
+		return "unknown source"
+	}
+	return source
+}
+
+func registryWarningEpoch(regBytes []byte) int {
+	env, err := registry.ParseDistribution(regBytes)
+	if err != nil {
+		return 0
+	}
+	epoch, err := registry.Epoch(env)
+	if err != nil {
+		return 0
+	}
+	return epoch
 }
 
 // checkKeyCustody fills tier-1 booleans from an Lstat of the key path — STAT
@@ -416,7 +448,7 @@ func signerReachable(socketPath string) bool {
 // served mode, and checks the watcher heartbeat freshness. It returns any
 // registry bytes fetched from the daemon (for tier-2 reuse) — empty when the
 // caller supplied an offline registry or the daemon is unreachable/plaintext.
-func evaluateTier3(ctx context.Context, mi *DoctorMeshIdentity, in MeshDoctorInput) []byte {
+func evaluateTier3(ctx context.Context, mi *DoctorMeshIdentity, in *MeshDoctorInput) []byte {
 	checkHeartbeat(mi, in.HeartbeatPath, in.Now)
 	checkRearm(mi, in.LastwakePath, in.LastarmPath)
 
@@ -455,6 +487,7 @@ func evaluateTier3(ctx context.Context, mi *DoctorMeshIdentity, in MeshDoctorInp
 	// whoami, serves no root, and thereby switched off its own alarm.
 	if len(in.RegistryBytes) == 0 {
 		if dir, derr := in.Daemon.FetchDirectory(ctx); derr == nil {
+			in.RegistrySource = "daemon"
 			return dir
 		}
 		return nil
@@ -599,7 +632,7 @@ func evaluateUnpinned(ctx context.Context, mi *DoctorMeshIdentity, in MeshDoctor
 			mi.NetworkID = root.NetworkID
 		}
 	case strings.Contains(verr.Error(), registry.ErrStale):
-		mi.addWarning(WarnMeshRegistryStale)
+		mi.addWarning(fmt.Sprintf(WarnMeshRegistryStaleFmt, registryWarningSource(in.RegistrySource), registryWarningEpoch(regBytes)))
 	default:
 		mi.addWarning(WarnMeshSelfConsistencyFailed)
 	}

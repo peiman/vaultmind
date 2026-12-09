@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +55,16 @@ func (s *stubSigner) Sign(canonical []byte) ([]byte, error) {
 	return ed25519.Sign(s.priv, canonical), nil
 }
 
+func requireMeshWarning(t *testing.T, mi *DoctorMeshIdentity, text string) {
+	t.Helper()
+	require.Contains(t, strings.Join(mi.Warnings, "\n"), text)
+}
+
+func requireNoMeshWarning(t *testing.T, mi *DoctorMeshIdentity, text string) {
+	t.Helper()
+	require.NotContains(t, strings.Join(mi.Warnings, "\n"), text)
+}
+
 // --- fixtures ---------------------------------------------------------------
 
 // lowEntropyKey deterministically derives an ed25519 keypair from a seed string
@@ -99,11 +110,15 @@ func buildSignedRegistry(t *testing.T, rootPub ed25519.PublicKey, rootPriv ed255
 // LONGER staleness bound hits expiry first and never reaches the bound it
 // claims to test — a fixture that cannot reach the line under test.
 func buildSignedRegistryWindow(t *testing.T, rootPub ed25519.PublicKey, rootPriv ed25519.PrivateKey, slug string, memberPub ed25519.PublicKey, from, until time.Time) ([]byte, string) {
+	return buildSignedRegistryWindowAtEpoch(t, rootPub, rootPriv, slug, memberPub, from, until, 1)
+}
+
+func buildSignedRegistryWindowAtEpoch(t *testing.T, rootPub ed25519.PublicKey, rootPriv ed25519.PrivateKey, slug string, memberPub ed25519.PublicKey, from, until time.Time, epoch int) ([]byte, string) {
 	t.Helper()
 	pk, err := registry.NewPublicKey(memberPub)
 	require.NoError(t, err)
 	reg := registry.Registry{
-		Epoch:      1,
+		Epoch:      epoch,
 		ValidFrom:  from.Unix(),
 		ValidUntil: until.Unix(),
 		Agents: []registry.AgentBinding{{
@@ -707,7 +722,7 @@ func TestMeshDoctor_UnpinnedPastDeclaredBoundIsLoud(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	require.Contains(t, mi.Warnings, WarnMeshRegistryStale)
+	requireMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 func TestMeshDoctor_UnpinnedFreshRegistryIsNotFlaggedStale(t *testing.T) {
@@ -730,7 +745,7 @@ func TestMeshDoctor_UnpinnedFreshRegistryIsNotFlaggedStale(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	require.NotContains(t, mi.Warnings, WarnMeshRegistryStale)
+	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 // Offline freshness: the check must answer from the FILE, with no daemon and
@@ -756,8 +771,7 @@ func TestMeshDoctor_StaleRegistryWarnsWithNoDaemonAndNoPin(t *testing.T) {
 		Daemon:       nil, // no daemon at all — the live shape for a remote hub
 	})
 	require.NoError(t, err)
-	require.Contains(t, mi.Warnings, WarnMeshRegistryStale,
-		"freshness is a property of the bytes; it must not depend on a daemon being reachable")
+	requireMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 func TestMeshDoctor_FreshRegistryOfflineIsQuiet(t *testing.T) {
@@ -776,7 +790,7 @@ func TestMeshDoctor_FreshRegistryOfflineIsQuiet(t *testing.T) {
 		Daemon:        nil,
 	})
 	require.NoError(t, err)
-	require.NotContains(t, mi.Warnings, WarnMeshRegistryStale)
+	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 // REVIEW FINDING (both reviewers, independently, 2026-09-06): the freshness
@@ -809,8 +823,7 @@ func TestMeshDoctor_StaleRegistryWarnsEvenWhenTheDaemonIsReachable(t *testing.T)
 		Daemon: &stubDaemon{whoamiOK: true, rootErr: errors.New("no well-known root")},
 	})
 	require.NoError(t, err)
-	require.Contains(t, mi.Warnings, WarnMeshRegistryStale,
-		"a reachable daemon must not disable the freshness check on the operator's declared registry")
+	requireMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 // REVIEW FINDING (silent-failure-hunter, 2026-09-06): "the fix is disabled by
@@ -899,8 +912,7 @@ func TestMeshDoctor_UnreadableDeclaredPathStillChecksTheRegistryInPlay(t *testin
 	})
 	require.NoError(t, err)
 	require.Contains(t, mi.Warnings, WarnMeshRegistryUnreadable)
-	require.Contains(t, mi.Warnings, WarnMeshRegistryStale,
-		"the unreadable declared path must not disable freshness on the registry actually in use")
+	requireMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 // The Freshness error branch was left silent by the previous repair, which
@@ -950,8 +962,7 @@ func TestMeshDoctor_DeclaredBoundDecidesTheRefusalVerdict(t *testing.T) {
 		MaxStaleness:  30 * 24 * time.Hour,
 	})
 	require.NoError(t, err)
-	require.NotContains(t, mi.Warnings, WarnMeshRegistryStale,
-		"two days into a thirty-day bound is not past due; claiming sends are refused is false")
+	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 func TestMeshDoctor_DeclaredBoundStillCatchesGenuinelyPastDue(t *testing.T) {
@@ -971,7 +982,7 @@ func TestMeshDoctor_DeclaredBoundStillCatchesGenuinelyPastDue(t *testing.T) {
 		MaxStaleness:  30 * 24 * time.Hour,
 	})
 	require.NoError(t, err)
-	require.Contains(t, mi.Warnings, WarnMeshRegistryStale)
+	requireMeshWarning(t, mi, "past the hub's freshness bound")
 }
 
 // With no declared bound doctor cannot know when the hub refuses, so it must
@@ -993,5 +1004,5 @@ func TestMeshDoctor_UndeclaredBoundWarnsAdvisoryNotRefusal(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, mi.Warnings, WarnMeshRegistryAging,
 		"no declared bound means the refusal date is unknown; say that instead of asserting it")
-	require.NotContains(t, mi.Warnings, WarnMeshRegistryStale)
+	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
 }
