@@ -381,6 +381,32 @@ func TestServeOnceClosedBeforeSigningReturnsNoResult(t *testing.T) {
 	}
 }
 
+func TestServeOnceClosedBeforeStartingReturnsNoResult(t *testing.T) {
+	keyPath, _ := newKeyFile(t)
+	s, err := New(Config{KeyPath: keyPath, SocketPath: shortSocketPath(t), AllowedUIDs: currentUID()})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := s.Listen(); err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	reported := false
+	res, err := s.ServeOnce(func(string) error {
+		reported = true
+		return nil
+	})
+	if err != nil || res != nil {
+		t.Fatalf("closed before ServeOnce: res=%v err=%v, want nil, nil", res, err)
+	}
+	if reported {
+		t.Fatal("report called although nothing was signed")
+	}
+}
+
 func TestServeOnceRequiresListen(t *testing.T) {
 	keyPath, _ := newKeyFile(t)
 	s, err := New(Config{KeyPath: keyPath, SocketPath: shortSocketPath(t), AllowedUIDs: currentUID()})

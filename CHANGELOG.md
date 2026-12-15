@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A stop signal that arrives as a once-mode signer starts no longer makes it exit with "not listening" (#500).
 - `doctor` now identifies the local registry copy and epoch behind freshness warnings, avoiding unnecessary re-signing when the hub already has a newer epoch (#501).
 - Built with Go 1.27.5, which fixes the standard-library vulnerabilities GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, its HTTP/2 code, and `encoding/json`) reachable from the relay client and the hybrid retriever.
 

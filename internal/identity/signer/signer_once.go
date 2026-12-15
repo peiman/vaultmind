@@ -66,6 +66,12 @@ func (s *Signer) ServeOnce(report func(line string) error) (*OnceResult, error) 
 	ln := s.ln
 	s.mu.Unlock()
 	if ln == nil {
+		s.signMu.Lock()
+		closed := s.closed
+		s.signMu.Unlock()
+		if closed {
+			return s.Signed(), nil
+		}
 		return nil, errors.New(errNotListening)
 	}
 	if report == nil {
