@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,6 +99,215 @@ func TestAddMeshWarningsToEnvelope_AuthenticatedNoWarnings(t *testing.T) {
 	require.Empty(t, env.Warnings)
 }
 
+func TestCollapseUnresolvedAgentWarningsKeepsOneCause(t *testing.T) {
+	mi := &query.DoctorMeshIdentity{WatcherHeartbeatState: query.HeartbeatUnresolved, Warnings: []string{
+		query.WarnMeshHeartbeatUnresolved,
+		query.WarnMeshNotEnrolled,
+		query.WarnMeshNoRegistry,
+		query.WarnMeshKeyMode,
+	}}
+
+	collapseUnresolvedAgentWarnings(mi)
+
+	require.Equal(t, []string{query.WarnMeshHeartbeatUnresolved, query.WarnMeshNoRegistry, query.WarnMeshKeyMode}, mi.Warnings)
+	require.NotContains(t, mi.Warnings, query.WarnMeshNotEnrolled)
+}
+
+func TestCollapseUnresolvedAgentWarningsKeepsNoRegistryWhenAgentNameIsEmpty(t *testing.T) {
+	mi := &query.DoctorMeshIdentity{WatcherHeartbeatState: query.HeartbeatUnresolved, Warnings: []string{
+		query.WarnMeshNoRegistry,
+		query.WarnMeshNotEnrolled,
+	}}
+
+	collapseUnresolvedAgentWarnings(mi)
+
+	require.Equal(t, []string{query.WarnMeshNoRegistry, query.WarnMeshHeartbeatUnresolved}, mi.Warnings)
+}
+
+func TestCollapseUnresolvedAgentWarningsDoesNotAddWarningAfterHeartbeatWasChecked(t *testing.T) {
+	mi := &query.DoctorMeshIdentity{
+		WatcherHeartbeatState: query.HeartbeatFresh,
+		Warnings:              []string{query.WarnMeshNoRegistry},
+	}
+	collapseUnresolvedAgentWarnings(mi)
+	require.NotContains(t, mi.Warnings, query.WarnMeshHeartbeatUnresolved)
+}
+
+func TestCollapseUnresolvedAgentWarningsWithFreshHeartbeatAndEmptySlug(t *testing.T) {
+	heartbeat := filepath.Join(t.TempDir(), "heartbeat")
+	require.NoError(t, os.WriteFile(heartbeat, []byte("fresh"), 0o600))
+	mi, err := query.BuildMeshIdentity(nil, query.MeshDoctorInput{
+		HeartbeatPath: heartbeat, Now: time.Now(),
+	})
+	require.NoError(t, err)
+	collapseUnresolvedAgentWarnings(mi)
+	require.NotContains(t, mi.Warnings, query.WarnMeshHeartbeatUnresolved)
+}
+
+func TestMeshWarningFixDoesNotInventEnforcementSetting(t *testing.T) {
+	require.Equal(t, "no action needed", meshWarningFix(query.WarnMeshEnforcementOff))
+}
+
+func TestMeshWarningFixFreshnessMatchesConditionalHumanWarning(t *testing.T) {
+	warning := fmt.Sprintf(query.WarnMeshRegistryStaleFmt, "registry.json", 7)
+	fix := meshWarningFix(warning)
+	require.Contains(t, fix, "if the hub already runs a newer epoch, update this copy")
+	require.Contains(t, fix, "otherwise re-sign and deploy it")
+	require.NotContains(t, fix, "signed sends are refused until then")
+}
+
+func TestMeshUnpinnedWarningDescribesRegistryAuthentication(t *testing.T) {
+	require.Contains(t, query.WarnMeshUnpinned, "the registry checks out against the root the daemon reports")
+	require.Contains(t, query.WarnMeshUnpinned, "that root is not pinned")
+	require.Contains(t, query.WarnMeshUnpinned, "vaultmind identity enroll")
+	require.Contains(t, query.WarnMeshUnpinned, "--mesh-root-pubkey")
+}
+
+func TestAgentChatWakeHookPresentUsesAdapterStateFolder(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	hook := filepath.Join(state, "mira")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(hook, "owner"), []byte("run"), 0o600))
+
+	require.True(t, inspectAgentChatWakeHook("mira", time.Now()).active)
+	require.False(t, inspectAgentChatWakeHook("other", time.Now()).active)
+}
+
+func TestAgentChatWakeHookUsesAdapterParticipantKeyAndLiveness(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	t.Setenv("AGENT_CHAT_FROM", "agent:mira/team")
+	hook := filepath.Join(state, "mira_team")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	owner := filepath.Join(hook, "owner")
+	require.NoError(t, os.WriteFile(owner, []byte("run"), 0o600))
+	now := time.Now()
+	require.NoError(t, os.Chtimes(owner, now, now))
+	require.True(t, inspectAgentChatWakeHook("different", now).active)
+	require.Equal(t, owner, agentChatWakeHookPath("different", now))
+
+	require.NoError(t, os.WriteFile(filepath.Join(hook, "down-reported"), []byte("session 1"), 0o600))
+	require.True(t, inspectAgentChatWakeHook("different", now).active)
+	require.Equal(t, query.WarnMeshWakeHookDown, inspectAgentChatWakeHook("different", now).warning)
+}
+
+func TestAgentChatWakeHookUsesWatchSeenOwnerAndReportsLiveness(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	hook := filepath.Join(state, "mira")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	owner := filepath.Join(hook, "watch-seen.json.owner")
+	require.NoError(t, os.WriteFile(owner, []byte(fmt.Sprintf("%d run-1", os.Getpid())), 0o600))
+	now := time.Now()
+	require.NoError(t, os.Chtimes(owner, now.Add(-time.Minute), now.Add(-time.Minute)))
+	shellOwner := filepath.Join(hook, "owner")
+	require.NoError(t, os.WriteFile(shellOwner, []byte("999999-random-epoch"), 0o600))
+	require.NoError(t, os.Chtimes(shellOwner, now, now))
+	require.True(t, inspectAgentChatWakeHook("mira", now).active)
+	require.Equal(t, "running", inspectAgentChatWakeHook("mira", now).status)
+
+	require.NoError(t, os.WriteFile(owner, []byte("999999 run-2"), 0o600))
+	obs := inspectAgentChatWakeHook("mira", time.Now())
+	require.True(t, obs.active, "installation is not liveness")
+	require.Equal(t, "not running right now (normal during a turn; it restarts when the turn ends)", obs.status)
+	require.Empty(t, obs.warning)
+}
+
+func TestAgentChatWakeHookDownReportedFlowsThroughBuildAndEnvelope(t *testing.T) {
+	now := time.Now()
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	hook := filepath.Join(state, "mira")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	seen := filepath.Join(hook, "watch-seen.json.owner")
+	down := filepath.Join(hook, "down-reported")
+	require.NoError(t, os.WriteFile(seen, []byte("999999 run-1"), 0o600))
+	require.NoError(t, os.WriteFile(down, []byte("down"), 0o600))
+	require.NoError(t, os.Chtimes(seen, now.Add(-time.Hour), now.Add(-time.Hour)))
+	require.NoError(t, os.Chtimes(down, now, now))
+	obs := inspectAgentChatWakeHook("mira", now)
+
+	mi, err := query.BuildMeshIdentity(nil, query.MeshDoctorInput{
+		Slug: "mira", SkipWatcherChecks: obs.active, WakeHookPath: obs.ownerPath,
+		WakeHookWarning: obs.warning, WakeHookStatus: obs.status,
+		WakeHookRunning: false, Now: now,
+	})
+	require.NoError(t, err)
+	require.Contains(t, mi.Warnings, query.WarnMeshWakeHookDown)
+	require.Contains(t, mi.WakeHookStatus, "hook reported the hub down")
+
+	env := envelope.OK("doctor", nil)
+	addMeshWarningsToEnvelope(env, mi)
+	require.Equal(t, "warning", env.Status)
+	require.Contains(t, env.Warnings[0].Message, "wake hook reported down")
+}
+
+func TestAgentChatWakeHookSkipsRetiredChecksWhenInstalled(t *testing.T) {
+	now := time.Now()
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	hook := filepath.Join(state, "mira")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	owner := filepath.Join(hook, "owner")
+	require.NoError(t, os.WriteFile(owner, []byte(fmt.Sprintf("%d run-1", os.Getpid())), 0o600))
+	require.NoError(t, os.Chtimes(owner, now.Add(-8*24*time.Hour), now.Add(-8*24*time.Hour)))
+
+	mi, err := query.BuildMeshIdentity(nil, query.MeshDoctorInput{
+		Slug: "mira", SkipWatcherChecks: true, WakeHookPath: owner,
+		WakeHookRunning: true, WakeHookStatus: "running",
+		HeartbeatPath: filepath.Join(state, "stale-heartbeat"),
+		LastwakePath:  filepath.Join(state, "lastwake"), LastarmPath: filepath.Join(state, "lastarm"), Now: now,
+	})
+	require.NoError(t, err)
+	require.NotContains(t, mi.Warnings, query.WarnMeshHeartbeatStale)
+	require.NotContains(t, mi.Warnings, query.WarnMeshWatcherNotRearmed)
+}
+
+func TestAgentChatWakeHookDownReportedOnlyWhenNewerThanOwners(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("CHAT_WAKE_STATE_DIR", state)
+	hook := filepath.Join(state, "mira")
+	require.NoError(t, os.Mkdir(hook, 0o700))
+	now := time.Now()
+	owner := filepath.Join(hook, "owner")
+	down := filepath.Join(hook, "down-reported")
+	require.NoError(t, os.WriteFile(owner, []byte(fmt.Sprintf("%d run-1", os.Getpid())), 0o600))
+	require.NoError(t, os.WriteFile(down, []byte("down"), 0o600))
+	require.NoError(t, os.Chtimes(owner, now.Add(-time.Hour), now.Add(-time.Hour)))
+	require.NoError(t, os.Chtimes(down, now.Add(-2*time.Hour), now.Add(-2*time.Hour)))
+	require.Empty(t, inspectAgentChatWakeHook("mira", now).warning)
+	require.NoError(t, os.Chtimes(down, now, now))
+	require.Equal(t, query.WarnMeshWakeHookDown, inspectAgentChatWakeHook("mira", now).warning)
+}
+
+func TestCollapseUnresolvedAgentWarningsSetsUnknownStatusAndKeepsWarning(t *testing.T) {
+	mi := &query.DoctorMeshIdentity{
+		Status: query.StatusMeshNotEnrolled, WatcherHeartbeatState: query.HeartbeatUnresolved,
+		Warnings: []string{query.WarnMeshNotEnrolled},
+	}
+	collapseUnresolvedAgentWarnings(mi)
+	require.Equal(t, query.StatusMeshUnresolved, mi.Status)
+	require.Contains(t, mi.Warnings, query.WarnMeshHeartbeatUnresolved)
+}
+
+func TestMeshWarningFixCoversAllWarningShapes(t *testing.T) {
+	warnings := []string{
+		query.WarnMeshHeartbeatUnresolved, query.WarnMeshKeyMode, query.WarnMeshKeySize,
+		query.WarnMeshNotEnrolled, query.WarnMeshNoRegistry, query.WarnMeshRegistryUnreadable,
+		query.WarnMeshFreshnessUnchecked, query.WarnMeshUnpinned, query.WarnMeshEnforcementOff,
+		query.WarnMeshKeyMismatch, query.WarnMeshRegistryNotSigned, query.WarnMeshHeartbeatStale,
+		query.WarnMeshRegistryAging, query.WarnMeshSelfConsistencyFailed, query.WarnMeshUnverifiable,
+		query.WarnMeshWatcherNotRearmed, query.WarnMeshWakeHookDown,
+		fmt.Sprintf(query.WarnMeshRegistryDueSoonFmt, "r", 1, 2),
+		fmt.Sprintf(query.WarnMeshRegistryStaleFmt, "r", 1),
+		fmt.Sprintf(query.WarnMeshRegistryWindowFmt, "r", 1),
+	}
+	for _, warning := range warnings {
+		require.NotEmpty(t, meshWarningFix(warning), warning)
+	}
+}
+
 // jsonMeshEnvelope decodes the M4-relevant slice of the doctor --json envelope.
 type jsonMeshEnvelope struct {
 	Status   string `json:"status"`
@@ -146,7 +356,7 @@ func TestDoctorJSON_MeshUnpinnedCarriesAuthenticatedFalseAndWarning(t *testing.T
 	require.NotNil(t, je.Result.MeshIdentity, "mesh section present (key signal)")
 	require.True(t, je.Result.MeshIdentity.KeyPresent)
 	require.False(t, je.Result.MeshIdentity.Authenticated, "M4: authenticated false")
-	require.Equal(t, query.StatusMeshSelfConsistentUnpinned, je.Result.MeshIdentity.Status)
+	require.Equal(t, query.StatusMeshUnresolved, je.Result.MeshIdentity.Status)
 	require.Equal(t, "warning", je.Status, "M4: status flips to warning")
 	require.NotEmpty(t, je.Warnings, "M4: structured warning surfaced for jq")
 }
@@ -275,6 +485,18 @@ func TestWriteMeshIdentity_DaemonUnreachableStillReportsHeartbeatState(t *testin
 	require.NotContains(t, s, meshHeartbeatFresh)
 	require.Contains(t, s, meshHeartbeatAbsent, "absent is a named state, not silence")
 	require.Contains(t, s, "/tmp/hb/mesh-watch-mira.heartbeat")
+}
+
+func TestWriteMeshIdentity_AgentChatStatusPlacesPathAfterStatus(t *testing.T) {
+	var buf bytes.Buffer
+	mi := &query.DoctorMeshIdentity{
+		Status:                query.StatusMeshSelfConsistentUnpinned,
+		WatcherHeartbeatState: query.HeartbeatAgentChatHook,
+		WakeHookStatus:        "running", WatcherHeartbeatPath: "/tmp/hook/owner",
+	}
+	require.NoError(t, writeMeshIdentity(&buf, mi, false))
+	require.Contains(t, buf.String(), "agent-chat wake hook replaces the watcher; heartbeat checks skipped; running (/tmp/hook/owner)")
+	require.NotContains(t, buf.String(), "; checked")
 }
 
 // TestWriteMeshIdentity_StalePrintsALine — the old switch printed NOTHING on
@@ -498,7 +720,7 @@ func TestDoctorDaemonURL_EnvOverridesRegistry(t *testing.T) {
 func TestDoctorDaemonURL_UnresolvedIsEmptyNotAGuess(t *testing.T) {
 	dir := t.TempDir()
 	require.Empty(t, resolveDoctorDaemonURL("", filepath.Join(dir, "absent.yaml"), dir),
-		"with no address anywhere, doctor must report UNRESOLVED — probing a guessed port is how a fossil daemon gets believed")
+		"with no address anywhere, doctor must report an unresolved agent name")
 }
 
 // The whole mesh section was suppressed unless a mesh "signal" existed, and

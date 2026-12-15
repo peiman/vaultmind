@@ -2,11 +2,14 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/peiman/vaultmind/.ckeletin/pkg/config"
@@ -35,7 +38,7 @@ const (
 	meshKeyCustodyLabel     = "  key custody: "
 	meshKeyPresentYes       = "present"
 	meshKeyPresentNo        = "absent"
-	meshKeyModeBad          = " (mode NOT 0600)"
+	meshKeyModeBad          = " (permissions are not 0600)"
 	meshKeySizeBad          = " (unexpected size)"
 	meshSignerLabel         = "  signer: "
 	meshSignerUp            = "running"
@@ -46,9 +49,10 @@ const (
 	meshDaemonUnreachable   = "unreachable"
 	meshHeartbeatLabel      = "  watcher heartbeat: "
 	meshHeartbeatFresh      = "fresh"
-	meshHeartbeatAbsent     = "absent — the watcher has not run (arm it, or ignore if you are not on the mesh)"
-	meshHeartbeatStale      = "STALE — the watcher may be present-but-dead"
-	meshHeartbeatUnresolved = "UNRESOLVED — no agent slug; watcher liveness is UNKNOWN, not OK"
+	meshHeartbeatAbsent     = "absent — the watcher has not run; start it or enable the agent-chat wake hook"
+	meshHeartbeatStale      = "stale — the heartbeat is older than 90 seconds; start the watcher or enable the agent-chat wake hook"
+	meshHeartbeatUnresolved = "the agent name could not be resolved, so the heartbeat was not checked; set AGENT_CHAT_PROJECT_PATH or pass --mesh-slug"
+	meshHeartbeatAgentChat  = "agent-chat wake hook replaces the watcher; heartbeat checks skipped; "
 	meshWarnPrefix          = "  ⚠ "
 )
 
@@ -76,10 +80,33 @@ func populateMeshIdentity(cmd *cobra.Command, result *query.DoctorResult) error 
 	if err != nil {
 		return err
 	}
+	if in.Slug == "" {
+		collapseUnresolvedAgentWarnings(mi)
+	}
 	if mi.HasSignal() {
 		result.MeshIdentity = mi
 	}
 	return nil
+}
+
+func collapseUnresolvedAgentWarnings(mi *query.DoctorMeshIdentity) {
+	mi.Status = query.StatusMeshUnresolved
+	kept := make([]string, 0, len(mi.Warnings))
+	for _, warning := range mi.Warnings {
+		if warning == query.WarnMeshNotEnrolled {
+			continue
+		}
+		kept = append(kept, warning)
+	}
+	mi.Warnings = kept
+	if mi.WatcherHeartbeatState == query.HeartbeatUnresolved {
+		for _, warning := range mi.Warnings {
+			if warning == query.WarnMeshHeartbeatUnresolved {
+				return
+			}
+		}
+		mi.Warnings = append(mi.Warnings, query.WarnMeshHeartbeatUnresolved)
+	}
 }
 
 // resolveMeshInput assembles the MeshDoctorInput and reports whether any mesh
@@ -108,18 +135,24 @@ func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 		lastwakePath = p.Lastwake
 		lastarmPath = p.Lastarm
 	}
+	wakeHook := inspectAgentChatWakeHook(slug, time.Now())
 	// err ⇒ no slug ⇒ heartbeatPath stays "" unless the flag set it, and
 	// checkHeartbeat reports UNRESOLVED — the truthful state — rather than a
 	// filesystem verdict about a path nobody derived.
 
 	in := query.MeshDoctorInput{
-		KeyPath:       keyPath,
-		SocketPath:    sockPath,
-		HeartbeatPath: heartbeatPath,
-		LastwakePath:  lastwakePath,
-		LastarmPath:   lastarmPath,
-		Now:           time.Now(),
-		Signer:        &signer.Client{SocketPath: sockPath},
+		KeyPath:           keyPath,
+		SocketPath:        sockPath,
+		HeartbeatPath:     heartbeatPath,
+		LastwakePath:      lastwakePath,
+		LastarmPath:       lastarmPath,
+		SkipWatcherChecks: wakeHook.active,
+		WakeHookPath:      wakeHook.ownerPath,
+		WakeHookWarning:   wakeHook.warning,
+		WakeHookRunning:   wakeHook.status == "running",
+		WakeHookStatus:    wakeHook.status,
+		Now:               time.Now(),
+		Signer:            &signer.Client{SocketPath: sockPath},
 	}
 
 	rootPinIn := commandPin(cmd, strings.TrimPrefix(meshRootPubkeyFlag, "--"), config.KeyAppDoctorMeshRootPubkey)
@@ -157,6 +190,125 @@ func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 		registryUnread:  in.RegistryUnread != "",
 	}
 	return in, meshSignalPresent(sig), nil
+}
+
+type wakeHookObservation struct {
+	ownerPath string
+	active    bool
+	warning   string
+	status    string
+}
+
+const wakeHookInstalledAfter = 7 * 24 * time.Hour
+
+// agentChatWakeHookPath follows the adapter's explicit participant key. It
+// deliberately does not reproduce the adapter's project-path checksum
+// fallback; when neither explicit key nor slug names a folder, old watcher
+// checks remain the only evidence available to doctor.
+func agentChatWakeHookPath(slug string, now time.Time) string {
+	_ = now
+	key := agentChatParticipantKey(slug)
+	if key == "" {
+		return ""
+	}
+	base := agentChatWakeStateBase()
+	folder := filepath.Join(base, key)
+	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
+		return ""
+	}
+	return filepath.Join(folder, "owner")
+}
+
+func agentChatWakeStateBase() string {
+	base := os.Getenv("CHAT_WAKE_STATE_DIR")
+	if base == "" {
+		stateHome := os.Getenv("XDG_STATE_HOME")
+		if stateHome == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return ""
+			}
+			stateHome = filepath.Join(home, ".local", "state")
+		}
+		base = filepath.Join(stateHome, "agent-chat", "claude-code-wake")
+	}
+	return base
+}
+
+func agentChatParticipantKey(slug string) string {
+	raw := os.Getenv("AGENT_CHAT_FROM")
+	if raw != "" {
+		raw = strings.TrimPrefix(raw, "agent:")
+	} else {
+		raw = slug
+	}
+	if raw == "" {
+		return ""
+	}
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-' {
+			return r
+		}
+		return '_'
+	}, raw)
+}
+
+func inspectAgentChatWakeHook(slug string, now time.Time) wakeHookObservation {
+	ownerPath := agentChatWakeHookPath(slug, now)
+	if ownerPath == "" {
+		return wakeHookObservation{}
+	}
+	folder := filepath.Dir(ownerPath)
+	paths := []string{filepath.Join(folder, "watch-seen.json.owner"), filepath.Join(folder, "owner")}
+	var selected string
+	var newest time.Time
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil || now.Before(info.ModTime()) || now.Sub(info.ModTime()) > wakeHookInstalledAfter {
+			continue
+		}
+		if selected == "" || info.ModTime().After(newest) {
+			selected, newest = path, info.ModTime()
+		}
+	}
+	if selected == "" {
+		return wakeHookObservation{}
+	}
+	// Installation is established by either owner file, but liveness belongs to
+	// the watch process and its JSON owner format. The shell adapter's owner token
+	// is not a pid-bearing liveness record.
+	watchSeenPath := filepath.Join(folder, "watch-seen.json.owner")
+	obs := wakeHookObservation{ownerPath: selected, active: true, status: wakeHookProcessStatus(watchSeenPath)}
+	if down, err := os.Stat(filepath.Join(folder, "down-reported")); err == nil && down.ModTime().After(newest) {
+		obs.warning = query.WarnMeshWakeHookDown
+		obs.status = "hook reported the hub down"
+	}
+	return obs
+}
+
+func wakeHookProcessStatus(path string) string {
+	const notRunning = "not running right now (normal during a turn; it restarts when the turn ends)"
+	// #nosec G304 -- path is the agent-chat state file selected from the configured state folder.
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return notRunning
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		return notRunning
+	}
+	pid, err := strconv.Atoi(fields[0])
+	if err != nil || pid <= 0 {
+		return notRunning
+	}
+	process, err := os.FindProcess(pid)
+	if err == nil {
+		err = process.Signal(syscall.Signal(0))
+	}
+	if err == nil || errors.Is(err, syscall.EPERM) {
+		return "running"
+	}
+	return notRunning
 }
 
 // meshSignals are the facts that mean "this operator is on the mesh", and so
@@ -574,6 +726,12 @@ func writeMeshDaemon(w io.Writer, mi *query.DoctorMeshIdentity) error {
 	case query.HeartbeatAbsent:
 		line = fmt.Sprintf("%s%s — %s", meshHeartbeatLabel, meshHeartbeatAbsent,
 			mi.WatcherHeartbeatPath)
+	case query.HeartbeatAgentChatHook:
+		status := mi.WakeHookStatus
+		if status == "" {
+			status = "active"
+		}
+		line = meshHeartbeatLabel + meshHeartbeatAgentChat + status + " (" + mi.WatcherHeartbeatPath + ")"
 	default: // unresolved, and any state this renderer does not know
 		line = meshHeartbeatLabel + meshHeartbeatUnresolved
 	}

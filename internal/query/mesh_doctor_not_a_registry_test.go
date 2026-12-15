@@ -43,6 +43,9 @@ func TestMeshDoctor_RosterPassedAsRegistryIsNamedAsSuch(t *testing.T) {
 			mi, err := BuildMeshIdentity(context.Background(), in)
 			require.NoError(t, err)
 			require.Contains(t, mi.Warnings, WarnMeshRegistryNotSigned)
+			require.Contains(t, WarnMeshRegistryNotSigned, "was read")
+			require.Contains(t, WarnMeshRegistryNotSigned, "agents.yaml is the roster, not the signed registry")
+			require.Contains(t, WarnMeshRegistryNotSigned, "/.well-known/vaultmind-directory")
 			require.NotContains(t, mi.Warnings, WarnMeshUnverifiable,
 				"a file that was never a signed registry is not a bad signature")
 			require.NotContains(t, mi.Warnings, WarnMeshSelfConsistencyFailed)

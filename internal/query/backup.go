@@ -40,12 +40,10 @@ const (
 // Backup warnings. Phrased as what is AT RISK, not as what is misconfigured:
 // the reader needs to know what they lose, not which setting is unset.
 const (
-	WarnBackupNoRepo = "this vault is not in a git repository — nothing is versioning it, " +
-		"and an accidental delete is unrecoverable"
-	WarnBackupNoUpstream = "this vault's branch tracks no remote — every commit exists only on this machine. " +
-		"Set one with: git remote add origin <url> && git push -u origin <branch>"
-	WarnBackupBehindFmt = "%d commit(s) have never left this machine, the oldest %d day(s) ago — " +
-		"push, or accept losing that work if the disk does"
+	WarnBackupNoRepo          = "this vault is not in a git repository; run `git init` and push it to a remote"
+	WarnBackupNoUpstream      = "this branch does not track a remote branch, so its commits exist only on this machine; run `git push -u <remote> <branch>`"
+	WarnBackupNeverFetchedFmt = "the branch tracks %s but that ref has never been fetched, so nothing is confirmed backed up; run `git fetch` then `git push`"
+	WarnBackupBehindFmt       = "%d commit(s) have not left this machine, the oldest %d day(s) ago; run `git push`"
 )
 
 // BackupStaleDays is when "behind" becomes worth saying out loud.
@@ -113,7 +111,8 @@ func backupStateOf(repo *gogit.Repository, now time.Time) (*DoctorBackup, error)
 	// Practically identical: nothing here is known to be anywhere else.
 	upstreamHash := resolveUpstream(repo, upstreamRef)
 	if upstreamHash == nil {
-		return unbackedUp(upstreamRef), nil
+		return &DoctorBackup{State: BackupStateNoUpstream, Upstream: upstreamRef,
+			Warnings: []string{fmt.Sprintf(WarnBackupNeverFetchedFmt, upstreamRef)}}, nil
 	}
 
 	count, oldest, err := commitsAhead(repo, head.Hash(), *upstreamHash)

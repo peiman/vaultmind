@@ -53,6 +53,7 @@ type Issue struct {
 	Code       string   `json:"code"`
 	Message    string   `json:"message"`
 	Field      string   `json:"field,omitempty"`
+	Fix        string   `json:"fix,omitempty"`
 	Candidates []string `json:"candidates,omitempty"`
 }
 
@@ -96,7 +97,12 @@ func Error(command, code, message, field string) *Envelope {
 
 // AddWarning adds a structured warning and updates status.
 func (e *Envelope) AddWarning(code, message, field string) {
-	e.Warnings = append(e.Warnings, Issue{Code: code, Message: message, Field: field})
+	e.AddWarningWithFix(code, message, field, "")
+}
+
+// AddWarningWithFix adds a warning and, when known, the separate operator fix.
+func (e *Envelope) AddWarningWithFix(code, message, field, fix string) {
+	e.Warnings = append(e.Warnings, Issue{Code: code, Message: message, Field: field, Fix: fix})
 	if e.Status == "ok" {
 		e.Status = "warning"
 	}

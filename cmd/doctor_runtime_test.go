@@ -74,8 +74,10 @@ func TestWriteEmbeddingStatus_SaysSemanticSearchIsDown(t *testing.T) {
 		RuntimeError: "Error setting ORT API base: 2",
 	}, nil, ""))
 	out := buf.String()
-	assert.Contains(t, out, "semantic search is DOWN")
+	assert.Contains(t, out, "semantic search is unavailable")
 	assert.Contains(t, out, "Error setting ORT API base: 2")
+	assert.Contains(t, out, "ask falls back to keyword-only")
+	assert.Contains(t, out, "Usually an ONNX Runtime older than 1.29 next to the binary or on the library path")
 }
 
 // Through the real command: a BGE-M3 vault, an ORT build, a runtime that will
@@ -106,5 +108,5 @@ func TestDoctorCommand_ReportsADeadRuntime(t *testing.T) {
 	buf, _, err := runRootCmd(t, "doctor", "--vault", dir)
 	require.NoError(t, err)
 	assert.Contains(t, buf.String(), "(bge-m3)", "fixture must be a BGE-M3 vault")
-	assert.Contains(t, buf.String(), "semantic search is DOWN")
+	assert.Contains(t, buf.String(), "semantic search is unavailable")
 }

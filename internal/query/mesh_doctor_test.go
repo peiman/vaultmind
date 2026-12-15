@@ -722,7 +722,7 @@ func TestMeshDoctor_UnpinnedPastDeclaredBoundIsLoud(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	requireMeshWarning(t, mi, "past the hub's freshness bound")
+	requireMeshWarning(t, mi, "past the hub's freshness limit")
 }
 
 func TestMeshDoctor_UnpinnedFreshRegistryIsNotFlaggedStale(t *testing.T) {
@@ -745,7 +745,7 @@ func TestMeshDoctor_UnpinnedFreshRegistryIsNotFlaggedStale(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
+	requireNoMeshWarning(t, mi, "past the hub freshness limit")
 }
 
 // Offline freshness: the check must answer from the FILE, with no daemon and
@@ -771,7 +771,7 @@ func TestMeshDoctor_StaleRegistryWarnsWithNoDaemonAndNoPin(t *testing.T) {
 		Daemon:       nil, // no daemon at all — the live shape for a remote hub
 	})
 	require.NoError(t, err)
-	requireMeshWarning(t, mi, "past the hub's freshness bound")
+	requireMeshWarning(t, mi, "past the hub's freshness limit")
 }
 
 func TestMeshDoctor_FreshRegistryOfflineIsQuiet(t *testing.T) {
@@ -790,7 +790,7 @@ func TestMeshDoctor_FreshRegistryOfflineIsQuiet(t *testing.T) {
 		Daemon:        nil,
 	})
 	require.NoError(t, err)
-	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
+	requireNoMeshWarning(t, mi, "past the hub freshness limit")
 }
 
 // REVIEW FINDING (both reviewers, independently, 2026-09-06): the freshness
@@ -823,7 +823,65 @@ func TestMeshDoctor_StaleRegistryWarnsEvenWhenTheDaemonIsReachable(t *testing.T)
 		Daemon: &stubDaemon{whoamiOK: true, rootErr: errors.New("no well-known root")},
 	})
 	require.NoError(t, err)
-	requireMeshWarning(t, mi, "past the hub's freshness bound")
+	requireMeshWarning(t, mi, "past the hub's freshness limit")
+}
+
+func TestMeshDoctor_UnpinnedRegistryOutsideSignedWindowHasAccurateWarning(t *testing.T) {
+	signed := time.Unix(1_700_000_000, 0)
+	rootPub, rootPriv := lowEntropyKey(t, "doctor-root-window")
+	memberPub, _ := lowEntropyKey(t, "doctor-member-window")
+	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub,
+		signed.Add(time.Hour), signed.Add(24*time.Hour))
+
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
+		Slug: "mira", RegistryBytes: raw, Now: signed,
+		Daemon: &stubDaemon{whoamiOK: true, root: doctorclient.WellKnownRoot{RootPubKey: base64.StdEncoding.EncodeToString(rootPub)}},
+	})
+	require.NoError(t, err)
+	requireMeshWarning(t, mi, "outside its signed validity window")
+	requireNoMeshWarning(t, mi, "past the hub's freshness limit")
+}
+
+func TestMeshDoctor_ExpiredSignedWindowWinsOverDeclaredFreshnessBound(t *testing.T) {
+	signed := time.Unix(1_700_000_000, 0)
+	rootPub, rootPriv := lowEntropyKey(t, "doctor-root-expired-bound")
+	memberPub, _ := lowEntropyKey(t, "doctor-member-expired-bound")
+	now := signed.Add(2 * time.Hour)
+	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub, signed.Add(-24*time.Hour), signed.Add(time.Hour))
+
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
+		Slug: "mira", RegistryBytes: raw, MaxStaleness: 30 * 24 * time.Hour, Now: now,
+	})
+	require.NoError(t, err)
+	requireMeshWarning(t, mi, "outside its signed validity window")
+	requireNoMeshWarning(t, mi, "past the hub's freshness limit")
+}
+
+func TestMeshDoctor_ExpiredSignedWindowWinsWithoutDeclaredFreshnessBound(t *testing.T) {
+	signed := time.Unix(1_700_000_000, 0)
+	rootPub, rootPriv := lowEntropyKey(t, "doctor-root-expired-default")
+	memberPub, _ := lowEntropyKey(t, "doctor-member-expired-default")
+	now := signed.Add(2 * time.Hour)
+	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub, signed.Add(-24*time.Hour), signed.Add(time.Hour))
+
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{Slug: "mira", RegistryBytes: raw, Now: now})
+	require.NoError(t, err)
+	requireMeshWarning(t, mi, "outside its signed validity window")
+	requireNoMeshWarning(t, mi, "older than 24 hours")
+}
+
+func TestMeshDoctor_PinnedExpiredSignedWindowIsNotReportedAsUnverifiable(t *testing.T) {
+	signed := time.Unix(1_700_000_000, 0)
+	rootPub, rootPriv := lowEntropyKey(t, "doctor-root-pinned-expired")
+	memberPub, _ := lowEntropyKey(t, "doctor-member-pinned-expired")
+	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub, signed.Add(-24*time.Hour), signed.Add(time.Hour))
+
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
+		Slug: "mira", PinnedRootPub: rootPub, RegistryBytes: raw, Now: signed.Add(2 * time.Hour),
+	})
+	require.NoError(t, err)
+	requireMeshWarning(t, mi, "outside its signed validity window")
+	requireNoMeshWarning(t, mi, "does not verify against the pinned root")
 }
 
 // REVIEW FINDING (silent-failure-hunter, 2026-09-06): "the fix is disabled by
@@ -912,7 +970,7 @@ func TestMeshDoctor_UnreadableDeclaredPathStillChecksTheRegistryInPlay(t *testin
 	})
 	require.NoError(t, err)
 	require.Contains(t, mi.Warnings, WarnMeshRegistryUnreadable)
-	requireMeshWarning(t, mi, "past the hub's freshness bound")
+	requireMeshWarning(t, mi, "past the hub's freshness limit")
 }
 
 // The Freshness error branch was left silent by the previous repair, which
@@ -962,7 +1020,7 @@ func TestMeshDoctor_DeclaredBoundDecidesTheRefusalVerdict(t *testing.T) {
 		MaxStaleness:  30 * 24 * time.Hour,
 	})
 	require.NoError(t, err)
-	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
+	requireNoMeshWarning(t, mi, "past the hub freshness limit")
 }
 
 func TestMeshDoctor_DeclaredBoundStillCatchesGenuinelyPastDue(t *testing.T) {
@@ -982,7 +1040,7 @@ func TestMeshDoctor_DeclaredBoundStillCatchesGenuinelyPastDue(t *testing.T) {
 		MaxStaleness:  30 * 24 * time.Hour,
 	})
 	require.NoError(t, err)
-	requireMeshWarning(t, mi, "past the hub's freshness bound")
+	requireMeshWarning(t, mi, "past the hub's freshness limit")
 }
 
 // With no declared bound doctor cannot know when the hub refuses, so it must
@@ -991,7 +1049,7 @@ func TestMeshDoctor_UndeclaredBoundWarnsAdvisoryNotRefusal(t *testing.T) {
 	signed := time.Unix(1_700_000_000, 0)
 	rootPub, rootPriv := lowEntropyKey(t, "doctor-root-advisory")
 	memberPub, memberPriv := lowEntropyKey(t, "doctor-member-advisory")
-	raw, _ := buildSignedRegistry(t, rootPub, rootPriv, "mira", memberPub, signed)
+	raw, _ := buildSignedRegistryWindow(t, rootPub, rootPriv, "mira", memberPub, signed, signed.Add(365*24*time.Hour))
 
 	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
 		KeyPath:       filepath.Join(t.TempDir(), "k.key"),
@@ -1004,5 +1062,5 @@ func TestMeshDoctor_UndeclaredBoundWarnsAdvisoryNotRefusal(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, mi.Warnings, WarnMeshRegistryAging,
 		"no declared bound means the refusal date is unknown; say that instead of asserting it")
-	requireNoMeshWarning(t, mi, "past the hub's freshness bound")
+	requireNoMeshWarning(t, mi, "past the hub freshness limit")
 }

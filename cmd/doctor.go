@@ -632,7 +632,54 @@ func addMeshWarningsToEnvelope(env *envelope.Envelope, mi *query.DoctorMeshIdent
 		return
 	}
 	for _, warn := range mi.Warnings {
-		env.AddWarning(meshWarningCode, warn, "mesh_identity")
+		env.AddWarningWithFix(meshWarningCode, warn, "mesh_identity", meshWarningFix(warn))
+	}
+}
+
+func meshWarningFix(warn string) string {
+	switch warn {
+	case query.WarnMeshHeartbeatUnresolved:
+		return "set AGENT_CHAT_PROJECT_PATH or pass --mesh-slug, then rerun vaultmind doctor"
+	case query.WarnMeshKeyMode:
+		return "run chmod 600 on the identity key file"
+	case query.WarnMeshKeySize:
+		return "replace the identity key file with a valid ed25519 private key"
+	case query.WarnMeshNotEnrolled:
+		return "a network admin runs `vaultmind identity enroll-add` for this agent"
+	case query.WarnMeshNoRegistry:
+		return "pass --mesh-registry <path> or make the daemon reachable"
+	case query.WarnMeshRegistryUnreadable:
+		return "correct registry_path in agents.yaml"
+	case query.WarnMeshFreshnessUnchecked:
+		return "declare registry_path in agents.yaml or pass --mesh-registry <path>"
+	case query.WarnMeshUnpinned:
+		return "run vaultmind identity enroll or pass --mesh-root-pubkey"
+	case query.WarnMeshEnforcementOff:
+		return "no action needed"
+	}
+	switch {
+	case warn == query.WarnMeshKeyMismatch:
+		return "start the signer that holds the registered key"
+	case warn == query.WarnMeshRegistryNotSigned:
+		return "point --mesh-registry at the signed registry named by registry_path, or fetch /.well-known/vaultmind-directory"
+	case warn == query.WarnMeshHeartbeatStale:
+		return "start the watcher or rerun claude-code-wake.sh"
+	case warn == query.WarnMeshWatcherNotRearmed:
+		return "restart the watcher"
+	case warn == query.WarnMeshWakeHookDown:
+		return "fix the agent-chat connection and rerun claude-code-wake.sh"
+	case warn == query.WarnMeshRegistryAging:
+		return "set registry_max_staleness_secs in agents.yaml"
+	case warn == query.WarnMeshSelfConsistencyFailed, warn == query.WarnMeshUnverifiable:
+		return "provide a current signed registry or fix the signature"
+	case strings.HasPrefix(warn, "the registry copy at ") && strings.Contains(warn, "has ") && strings.Contains(warn, "left before the hub refuses it"):
+		return "update the registry from the hub or re-sign and deploy it"
+	case strings.HasPrefix(warn, "the registry copy at ") && strings.Contains(warn, "past the hub's freshness limit"):
+		return "if the hub already runs a newer epoch, update this copy, otherwise re-sign and deploy it"
+	case strings.HasPrefix(warn, "the registry copy at ") && strings.Contains(warn, "outside its signed validity window"):
+		return "use a registry whose signed validity window includes now, then re-sign and deploy it"
+	default:
+		return ""
 	}
 }
 
@@ -762,9 +809,9 @@ func writeIndexStatusUnknown(w io.Writer, result *query.DoctorResult) error {
 		return nil
 	}
 	_, err := fmt.Fprintf(w,
-		"⚠ Index status: unknown — the vault could not be reconciled against disk\n"+
+		"⚠ Index status could not be checked because the vault could not be reconciled against disk\n"+
 			"  %s\n"+
-			"  stale, orphaned, unindexed and duplicate-id findings below are NOT reliable\n",
+			"  run `vaultmind index --vault <vault>` after fixing the reported problem; findings below are not reliable\n",
 		result.IndexStatusReason)
 	return err
 }
@@ -959,11 +1006,11 @@ func writeBackupStatus(w io.Writer, b *query.DoctorBackup) error {
 	var line string
 	switch b.State {
 	case query.BackupStateNoRepo:
-		line = "Backup:      NOT VERSIONED — this vault is not in a git repository"
+		line = "Backup:      this vault is not in a git repository; run `git init` and push it to a remote"
 	case query.BackupStateNoUpstream:
-		line = "Backup:      NO REMOTE — every commit exists only on this machine"
+		line = "Backup:      " + query.WarnBackupNoUpstream
 	case query.BackupStateBehind:
-		line = fmt.Sprintf("Backup:      %d unpushed (oldest %dd) — %s",
+		line = fmt.Sprintf("Backup:      "+query.WarnBackupBehindFmt+" (%s)",
 			b.Unpushed, b.OldestUnpushedDays, b.Upstream)
 	default:
 		line = fmt.Sprintf("Backup:      current — %s", b.Upstream)
@@ -1027,10 +1074,8 @@ func writeBadCitations(w io.Writer, bad []query.BadCitation) error {
 }
 
 // embeddingRuntimeDownFmt is the doctor line for a runtime that will not start.
-// The session-start health hook matches "semantic search is DOWN".
-const embeddingRuntimeDownFmt = "⚠ semantic search is DOWN: the embedding runtime failed to start (%s). " +
-	"ask falls back to keyword-only. Usually an ONNX Runtime older than 1.29 next to the binary or on the " +
-	"library path — replace it with the one from the release archive.\n"
+// The session-start health hook matches "semantic search is unavailable".
+const embeddingRuntimeDownFmt = "⚠ semantic search is unavailable because the embedding runtime failed to start (%s); ask falls back to keyword-only. Usually an ONNX Runtime older than 1.29 next to the binary or on the library path; replace it with the one from the release archive.\n"
 
 // doctorBackend is embedding.BackendName, swappable in tests: they run on the
 // pure-Go build, where the runtime check is (correctly) skipped. The MiniLM

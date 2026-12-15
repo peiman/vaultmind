@@ -147,7 +147,7 @@ if [ "$DOCTOR_RC" -ne 0 ]; then
   echo "⚠ VaultMind vault detected ($VAULT) but \`vaultmind doctor\` failed (exit $DOCTOR_RC)."
   [ -n "$DOCTOR_ERR" ] && echo "   ${DOCTOR_ERR}"
   echo "   Re-run to debug: vaultmind doctor --vault \"$VAULT\""
-elif DOWN_LINE="$(printf '%s\n' "$DOCTOR" | grep -E '^⚠ semantic search is DOWN' | head -n 1)"; [ -n "$DOWN_LINE" ]; then
+elif DOWN_LINE="$(printf '%s\n' "$DOCTOR" | grep -E '^⚠ semantic search is unavailable' | head -n 1)"; [ -n "$DOWN_LINE" ]; then
   # Embeddings exist but the runtime that loads their model will not start, so
   # every recall is keyword-only. Checked BEFORE the tier lines: the counts are
   # all present, and "full BGE-M3 hybrid recall" above a dead search is exactly
