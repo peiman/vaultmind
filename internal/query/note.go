@@ -16,6 +16,7 @@ type NoteGetConfig struct {
 	Input           string
 	FrontmatterOnly bool
 	JSONOutput      bool
+	NoTrack         bool
 	VaultPath       string
 }
 
@@ -101,8 +102,10 @@ func RunNoteGet(db *index.DB, cfg NoteGetConfig, w io.Writer) (NoteGetOutcome, e
 	}
 	outcome := NoteGetOutcome{NoteID: note.ID, BodyDelivered: note.Body != ""}
 
-	if recErr := index.RecordNoteAccessDelivered(db, note.ID, index.CallerAgent, outcome.BodyDelivered); recErr != nil {
-		log.Debug().Err(recErr).Str("note_id", note.ID).Msg("recording note-get access failed (non-fatal)")
+	if !cfg.NoTrack {
+		if recErr := index.RecordNoteAccessDelivered(db, note.ID, index.CallerAgent, outcome.BodyDelivered); recErr != nil {
+			log.Debug().Err(recErr).Str("note_id", note.ID).Msg("recording note-get access failed (non-fatal)")
+		}
 	}
 
 	if cfg.JSONOutput {

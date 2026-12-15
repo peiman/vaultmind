@@ -6,7 +6,6 @@ import (
 	"github.com/peiman/vaultmind/.ckeletin/pkg/config"
 	"github.com/peiman/vaultmind/internal/cmdutil"
 	"github.com/peiman/vaultmind/internal/config/commands"
-	"github.com/peiman/vaultmind/internal/experiment"
 	"github.com/peiman/vaultmind/internal/query"
 	"github.com/spf13/cobra"
 )
@@ -32,10 +31,12 @@ func runNoteGet(cmd *cobra.Command, args []string) error {
 	}
 	defer vdb.Close()
 
+	noTrack := getConfigValueWithFlags[bool](cmd, "no-track", config.KeyAppNoteNoTrack)
 	outcome, runErr := query.RunNoteGet(vdb.DB, query.NoteGetConfig{
 		Input:           args[0],
 		FrontmatterOnly: getConfigValueWithFlags[bool](cmd, "frontmatter-only", config.KeyAppNoteFrontmatterOnly),
 		JSONOutput:      getConfigValueWithFlags[bool](cmd, "json", config.KeyAppNoteJson),
+		NoTrack:         noTrack,
 		VaultPath:       vaultPath,
 	}, cmd.OutOrStdout())
 
@@ -46,9 +47,6 @@ func runNoteGet(cmd *cobra.Command, args []string) error {
 	// renders no body, and a delivered read for a note that does not exist.
 	// note_get is trusted unconditionally by the activation gate, so each of
 	// those entered the ranking. Best-effort — telemetry never fails the read.
-	if session := experiment.FromContext(cmd.Context()); session != nil && outcome.NoteID != "" {
-		session.SetVaultPath(vaultPath)
-		_, _ = session.LogNoteAccessEvent(outcome.NoteID, experiment.AccessSourceRead, outcome.BodyDelivered)
-	}
+	logNoteGetAccess(cmd, vaultPath, outcome, noTrack)
 	return runErr
 }

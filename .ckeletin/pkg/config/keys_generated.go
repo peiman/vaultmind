@@ -302,6 +302,7 @@ const (
 	KeyAppNoteVaults                         = "app.note.vaults"                          // Comma-separated vaults to look in; the note is read from the one that holds t...
 	KeyAppNoteJson                           = "app.note.json"                            // Output in JSON format
 	KeyAppNoteFrontmatterOnly                = "app.note.frontmatter_only"                // Omit body, headings, blocks
+	KeyAppNoteNoTrack                        = "app.note.no_track"                        // Read without recording an access (for observers; the note's activation does n...
 	KeyAppNotecreateVault                    = "app.notecreate.vault"                     // Path to vault root
 	KeyAppNotecreateJson                     = "app.notecreate.json"                      // Output in JSON format
 	KeyAppNotecreateType                     = "app.notecreate.type"                      // Note type (required)

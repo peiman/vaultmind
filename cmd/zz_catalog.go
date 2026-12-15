@@ -111,7 +111,7 @@ var commandCatalog = map[string]catalogEntry{
 	},
 	"vaultmind note get": {
 		group: groupRetrieval,
-		when:  "you know a note's ID or path and want its full content (with access tracking).",
+		when:  "you know a note's ID or path and want its full content (with optional access tracking).",
 		short: "Get one note's full content and metadata by ID",
 	},
 	"vaultmind note create": {

@@ -940,6 +940,9 @@ app:
     # Omit body, headings, blocks
     frontmatter_only: false
 
+    # Read without recording an access (for observers; the note's activation does not change)
+    no_track: false
+
   noteaccept:
     # Path to vault root
     vault: .

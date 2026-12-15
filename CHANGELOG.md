@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `vaultmind note get --no-track` reads a note without recording access or changing its activation (#499).
 - Added a normal-test embedding-stack parity pin check that catches version drift, including transitive dependencies.
 
 ### Fixed

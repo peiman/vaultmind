@@ -504,7 +504,7 @@ markers; `task check` fails if it drifts from the catalog. Everything outside th
 hand-written and stays.
 
 <!-- VAULTMIND:GENERATED:commands:START -->
-<!-- checksum:5c3c09f031ce3173f87644dacc1d1d1f7c551d9611bc08695dcd6c3fee2ddefe -->
+<!-- checksum:ff1e8d69fe676a9451d5fd172a1f084fc89a842c0e3dc555edbdaa999f9cbd61 -->
 # VaultMind Commands
 
 Every user-facing command, grouped by intent, with its when-to-use trigger.
@@ -526,7 +526,7 @@ Generated from the command tree — do not edit by hand (run `task generate:docs
 | `vaultmind note accept` | Promote a draft into recall | a person has reviewed a draft and it should enter recall. |
 | `vaultmind note create` | Create a note from a template with field overrides | you want to create a new note from its type template with field overrides. |
 | `vaultmind note gap` | Record a question the vault did not answer | an answer did not settle the question and you want that question kept until a later draft closes it. |
-| `vaultmind note get` | Get one note's full content and metadata by ID | you know a note's ID or path and want its full content (with access tracking). |
+| `vaultmind note get` | Get one note's full content and metadata by ID | you know a note's ID or path and want its full content (with optional access tracking). |
 | `vaultmind note mget` | Fetch multiple notes by ID in one call | you have several note IDs and want them all in one batched fetch. |
 | `vaultmind note pinned` | Load notes marked pinned: true | you want every note marked pinned, in vault order then id order, within one budget, and the names of any that do not fit. |
 | `vaultmind note propose` | Turn a finding into a reviewable draft | you found the answer and want a reviewable draft, with the id, metadata, and formatting handled for you. |

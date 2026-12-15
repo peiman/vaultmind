@@ -313,6 +313,7 @@ Configuration can be provided in multiple ways, in order of precedence:
 | `app.note.vaults` | string | `` | `VAULTMIND_APP_NOTE_VAULTS` | Comma-separated vaults to look in; the note is read from the one that holds the id. An id held by more than one is an error naming them. |
 | `app.note.json` | bool | `false` | `VAULTMIND_APP_NOTE_JSON` | Output in JSON format |
 | `app.note.frontmatter_only` | bool | `false` | `VAULTMIND_APP_NOTE_FRONTMATTER_ONLY` | Omit body, headings, blocks |
+| `app.note.no_track` | bool | `false` | `VAULTMIND_APP_NOTE_NO_TRACK` | Read without recording an access (for observers; the note's activation does not change) |
 | `app.notecreate.vault` | string | `.` | `VAULTMIND_APP_NOTECREATE_VAULT` | Path to vault root |
 | `app.notecreate.json` | bool | `false` | `VAULTMIND_APP_NOTECREATE_JSON` | Output in JSON format |
 | `app.notecreate.type` | string | `` | `VAULTMIND_APP_NOTECREATE_TYPE` | Note type (required) |
@@ -1319,6 +1320,9 @@ app:
 
     # Omit body, headings, blocks
     frontmatter_only: false
+
+    # Read without recording an access (for observers; the note's activation does not change)
+    no_track: false
 
   noteaccept:
     # Path to vault root
@@ -2418,6 +2422,9 @@ export VAULTMIND_APP_NOTE_JSON=false
 
 # Omit body, headings, blocks
 export VAULTMIND_APP_NOTE_FRONTMATTER_ONLY=false
+
+# Read without recording an access (for observers; the note's activation does not change)
+export VAULTMIND_APP_NOTE_NO_TRACK=false
 
 # Path to vault root
 export VAULTMIND_APP_NOTECREATE_VAULT=.

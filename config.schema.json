@@ -1851,6 +1851,11 @@
               "description": "Output in JSON format",
               "type": "boolean"
             },
+            "no_track": {
+              "default": false,
+              "description": "Read without recording an access (for observers; the note's activation does not change)",
+              "type": "boolean"
+            },
             "vault": {
               "default": ".",
               "description": "Path to vault root",
