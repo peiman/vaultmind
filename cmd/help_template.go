@@ -99,7 +99,7 @@ WHEN YOU WANT TO ...
     %[1]s ask "<query>" --pointers-only    the ranked menu only — cheapest
     %[1]s tree [--depth 1]                 what the vault covers, one line per note
     %[1]s tree --for <code-file>           the notes about a code file
-    %[1]s note get <id>                    read one note (tracked)
+    %[1]s note get <id>                    read one note (tracked; --no-track for observers)
 
   GIVE IT TO AGENTS
     %[1]s hooks install <dir> --merge      Claude Code (--agent codex|cursor for others)

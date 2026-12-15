@@ -265,6 +265,17 @@ var RootCmd = &cobra.Command{
 			}
 		}
 
+		// Observer reads must not create session windows: they feed activation
+		// elapsed-time partitioning and outcome lookback even without access logs.
+		noTrack := false
+		if flag := cmd.Flags().Lookup("no-track"); flag != nil {
+			noTrack, _ = cmd.Flags().GetBool("no-track")
+		}
+		if noTrack {
+			log.Debug().Msg("Skipping experiment session (no-track)")
+			return nil
+		}
+
 		// Initialize experiment session (non-blocking)
 		telemetry := viper.GetString(config.KeyExperimentsTelemetry)
 		if telemetry == experiment.TelemetryOff {

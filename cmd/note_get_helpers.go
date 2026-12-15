@@ -7,9 +7,21 @@ import (
 	"github.com/peiman/vaultmind/.ckeletin/pkg/config"
 	"github.com/peiman/vaultmind/internal/cmdutil"
 	"github.com/peiman/vaultmind/internal/envelope"
+	"github.com/peiman/vaultmind/internal/experiment"
 	"github.com/peiman/vaultmind/internal/graph"
+	"github.com/peiman/vaultmind/internal/query"
 	"github.com/spf13/cobra"
 )
+
+func logNoteGetAccess(cmd *cobra.Command, vaultPath string, outcome query.NoteGetOutcome, noTrack bool) {
+	if noTrack {
+		return
+	}
+	if session := experiment.FromContext(cmd.Context()); session != nil && outcome.NoteID != "" {
+		session.SetVaultPath(vaultPath)
+		_, _ = session.LogNoteAccessEvent(outcome.NoteID, experiment.AccessSourceRead, outcome.BodyDelivered)
+	}
+}
 
 // noteGetVault returns the vault to read from: --vault, or with --vaults the
 // one vault that holds the note. A federated ask ranks ids from every vault

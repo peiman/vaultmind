@@ -83,6 +83,29 @@ func TestRunNoteGet_RecordsAccessForResolvedNote(t *testing.T) {
 		"last_accessed_at should be set after a successful note get")
 }
 
+func TestRunNoteGet_NoTrackLeavesAccessAndActivationUnchanged(t *testing.T) {
+	db, dir := smallIndexedVault(t)
+
+	before, err := index.LookupNoteAccess(db, "concept-alpha")
+	require.NoError(t, err)
+	var rowsBefore int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM note_accesses WHERE note_id = ?`, "concept-alpha").Scan(&rowsBefore))
+
+	var buf bytes.Buffer
+	_, err = query.RunNoteGet(db, query.NoteGetConfig{
+		Input: "concept-alpha", JSONOutput: true, NoTrack: true, VaultPath: dir,
+	}, &buf)
+	require.NoError(t, err)
+
+	after, err := index.LookupNoteAccess(db, "concept-alpha")
+	require.NoError(t, err)
+	var rowsAfter int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM note_accesses WHERE note_id = ?`, "concept-alpha").Scan(&rowsAfter))
+	assert.Equal(t, before.AccessCount, after.AccessCount)
+	assert.Equal(t, before.LastAccessedAt, after.LastAccessedAt)
+	assert.Equal(t, rowsBefore, rowsAfter)
+}
+
 // TestRunNoteGet_DoesNotRecordAccessForUnknownID verifies that an
 // unresolved id does NOT mutate access counts — there's no real note
 // to associate the access event with, and incrementing a non-existent

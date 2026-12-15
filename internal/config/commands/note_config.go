@@ -8,11 +8,13 @@ var NoteGetMetadata = config.CommandMetadata{
 	Short: "Get a note's full content and metadata",
 	Long: `Return full note content including frontmatter, body, headings, and blocks.
 Use --frontmatter-only to omit body text.
+Use --no-track when an observer needs to read without changing access history.
 
-This is the canonical READ-ONE-NOTE-BY-ID path. It fires access tracking
-(reinforcement signal for the activation-based ranking layer), so prefer it
-over the Read tool when you want to read a vault note's body. The cleanest
-read path is also the tracked one.
+This is the canonical READ-ONE-NOTE-BY-ID path. It fires access tracking by
+default (reinforcement signal for the activation-based ranking layer), so
+prefer it over the Read tool when you want to read a vault note's body. Use
+--no-track for an observer read that must not change access history. The
+cleanest read path is the tracked one.
 
 EXAMPLES
 
@@ -36,6 +38,7 @@ PAIRS WELL WITH
 		"app.note.vaults":           "vaults",
 		"app.note.json":             "json",
 		"app.note.frontmatter_only": "frontmatter-only",
+		"app.note.no_track":         "no-track",
 	},
 }
 
@@ -46,6 +49,7 @@ func NoteOptions() []config.ConfigOption {
 		{Key: "app.note.vaults", DefaultValue: "", Description: "Comma-separated vaults to look in; the note is read from the one that holds the id. An id held by more than one is an error naming them.", Type: "string"},
 		{Key: "app.note.json", DefaultValue: false, Description: "Output in JSON format", Type: "bool"},
 		{Key: "app.note.frontmatter_only", DefaultValue: false, Description: "Omit body, headings, blocks", Type: "bool"},
+		{Key: "app.note.no_track", DefaultValue: false, Description: "Read without recording an access (for observers; the note's activation does not change)", Type: "bool"},
 	}
 }
 
