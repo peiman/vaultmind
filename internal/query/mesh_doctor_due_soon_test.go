@@ -40,12 +40,12 @@ func TestMeshDoctor_WarnsInsideTheLastWeek(t *testing.T) {
 	warning := strings.Join(mi.Warnings, "\n")
 	assert.Contains(t, warning, "/x/registry.json")
 	assert.Contains(t, warning, "epoch 13")
-	assert.Contains(t, warning, "5 day(s) left")
+	assert.Contains(t, warning, "5 day(s) left before the hub refuses it")
 	assert.Equal(t, "/x/registry.json", mi.RegistrySource)
 	assert.Equal(t, 13, mi.RegistryEpoch)
 	assert.Equal(t, time.Unix(1_700_000_000, 0).UTC().Format(time.RFC3339), mi.RegistryValidFrom)
 	assert.NotContains(t, warning, "the registry has 5 day(s) left")
-	assert.NotContains(t, warning, "past the hub's freshness bound", "not lapsed yet")
+	assert.NotContains(t, warning, "past the hub freshness limit", "not lapsed yet")
 }
 
 func TestMeshDoctor_QuietOutsideTheLastWeek(t *testing.T) {
@@ -62,7 +62,9 @@ func TestMeshDoctor_LapsedIsStaleNotDueSoon(t *testing.T) {
 	warning := strings.Join(mi.Warnings, "\n")
 	assert.Contains(t, warning, "/x/registry.json")
 	assert.Contains(t, warning, "epoch 13")
-	assert.Contains(t, warning, "past the hub's freshness bound")
+	assert.Contains(t, warning, "past the hub's freshness limit")
+	assert.Contains(t, warning, "if the hub already runs a newer epoch")
+	assert.Contains(t, warning, "reads still work")
 	assert.NotContains(t, warning, "day(s) left")
 }
 

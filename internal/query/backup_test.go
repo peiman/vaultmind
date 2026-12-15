@@ -83,6 +83,8 @@ func TestCheckBackup_RemoteExistsButBranchTracksNothing(t *testing.T) {
 		"a remote that the branch does not track backs up nothing")
 	assert.True(t, got.AtRisk())
 	assert.Contains(t, got.Warnings, query.WarnBackupNoUpstream)
+	assert.Contains(t, query.WarnBackupNoUpstream, "does not track a remote branch")
+	assert.Contains(t, query.WarnBackupNoUpstream, "git push -u <remote> <branch>")
 }
 
 // Behind by long enough to matter: the count AND the age both surface.
@@ -172,4 +174,8 @@ func TestCheckBackup_ConfiguredButNeverFetchedIsNotBackedUp(t *testing.T) {
 
 	assert.Equal(t, query.BackupStateNoUpstream, got.State)
 	assert.True(t, got.AtRisk())
+	assert.Contains(t, got.Warnings[0], "tracks origin/master")
+	assert.Contains(t, got.Warnings[0], "has never been fetched")
+	assert.Contains(t, got.Warnings[0], "git fetch")
+	assert.Contains(t, got.Warnings[0], "git push")
 }

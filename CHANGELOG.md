@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Make `vaultmind doctor` warnings actionable and collapse duplicate mesh identity causes (#503).
+
 ### Added
 
 - Added a normal-test embedding-stack parity pin check that catches version drift, including transitive dependencies.

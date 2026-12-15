@@ -40,6 +40,34 @@ func TestEnvelope_WithWarning(t *testing.T) {
 	assert.Equal(t, "stale_index", env.Warnings[0].Code)
 }
 
+func TestEnvelope_WarningCarriesOptionalFix(t *testing.T) {
+	env := envelope.OK("doctor", nil)
+	env.AddWarningWithFix("mesh_identity", "the agent name is not configured", "mesh_identity", "set AGENT_CHAT_PROJECT_PATH and rerun vaultmind doctor")
+
+	require.Len(t, env.Warnings, 1)
+	assert.Equal(t, "set AGENT_CHAT_PROJECT_PATH and rerun vaultmind doctor", env.Warnings[0].Fix)
+}
+
+func TestEnvelope_JSON_OmitsEmptyWarningFix(t *testing.T) {
+	env := envelope.OK("doctor", nil)
+	env.AddWarningWithFix("mesh_identity", "warning", "mesh_identity", "")
+	data, err := json.Marshal(env)
+	require.NoError(t, err)
+	require.NotContains(t, string(data), `"fix"`)
+}
+
+func TestEnvelope_JSON_MeshWarningRoundTripKeepsCodeAndField(t *testing.T) {
+	env := envelope.OK("doctor", nil)
+	env.AddWarningWithFix("mesh_identity", "warning", "mesh_identity", "no action needed")
+	data, err := json.Marshal(env)
+	require.NoError(t, err)
+	var got envelope.Envelope
+	require.NoError(t, json.Unmarshal(data, &got))
+	require.Len(t, got.Warnings, 1)
+	require.Equal(t, "mesh_identity", got.Warnings[0].Code)
+	require.Equal(t, "mesh_identity", got.Warnings[0].Field)
+}
+
 func TestEnvelope_JSON_RoundTrip(t *testing.T) {
 	env := envelope.OK("resolve", map[string]bool{"resolved": true})
 

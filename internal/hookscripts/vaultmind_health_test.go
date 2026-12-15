@@ -227,10 +227,11 @@ func TestHealthHook_DetectsVaultmindIdentity(t *testing.T) {
 // must lead with it and must NOT also claim full recall.
 func TestHealthHook_RuntimeDownBeatsFullRecall(t *testing.T) {
 	stub := stubVaultmind(t, "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n"+
-		"⚠ semantic search is DOWN: the embedding runtime failed to start (Error setting ORT API base: 2). "+
-		"ask falls back to keyword-only.")
+		"⚠ semantic search is unavailable because the embedding runtime failed to start (Error setting ORT API base: 2); "+
+		"ask falls back to keyword-only. Usually an ONNX Runtime older than 1.29 next to the binary or on the library path; "+
+		"replace it with the one from the release archive.")
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
-	assert.Contains(t, out, "semantic search is DOWN")
+	assert.Contains(t, out, "semantic search is unavailable")
 	assert.Contains(t, out, "Error setting ORT API base: 2")
 	assert.NotContains(t, out, "full BGE-M3 hybrid", "a green line above a dead search is the defect")
 }

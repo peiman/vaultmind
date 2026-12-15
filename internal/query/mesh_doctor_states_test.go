@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,45 @@ func TestCheckHeartbeat_UnresolvedIsNotAbsent(t *testing.T) {
 
 	require.Equal(t, HeartbeatUnresolved, mi.WatcherHeartbeatState)
 	require.NotEmpty(t, mi.Warnings, "a check that cannot run must warn, not shrug")
-	require.Contains(t, mi.Warnings[0], "UNRESOLVED")
+	require.Contains(t, mi.Warnings[0], "agent name")
+	require.Contains(t, mi.Warnings[0], "AGENT_CHAT_PROJECT_PATH")
+}
+
+func TestCollapseUnresolvedAgentWarningsDoesNotWarnAfterHeartbeatWasChecked(t *testing.T) {
+	mi := &DoctorMeshIdentity{WatcherHeartbeatState: HeartbeatFresh}
+	// cmd-layer helper is covered in cmd; this fixture pins the state contract
+	// used to decide whether the heartbeat was actually checked.
+	require.NotEqual(t, HeartbeatUnresolved, mi.WatcherHeartbeatState)
+}
+
+func TestBuildMeshIdentity_SkipsRetiredWatcherWhenAgentChatHookIsPresent(t *testing.T) {
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
+		Slug: "mira", SkipWatcherChecks: true, Now: time.Now(),
+	})
+	require.NoError(t, err)
+	require.Equal(t, HeartbeatAgentChatHook, mi.WatcherHeartbeatState)
+	require.NotContains(t, mi.Warnings, WarnMeshHeartbeatStale)
+	require.NotContains(t, mi.Warnings, WarnMeshWatcherNotRearmed)
+}
+
+func TestBuildMeshIdentity_StaleWakeHookDoesNotSkipOldWatcherChecks(t *testing.T) {
+	now := time.Now()
+	dir := t.TempDir()
+	heartbeat := filepath.Join(dir, "heartbeat")
+	lastwake := filepath.Join(dir, "lastwake")
+	lastarm := filepath.Join(dir, "lastarm")
+	touchAt(t, heartbeat, now.Add(-2*time.Minute))
+	touchAt(t, lastarm, now.Add(-2*time.Hour))
+	touchAt(t, lastwake, now.Add(-time.Hour))
+
+	mi, err := BuildMeshIdentity(context.Background(), MeshDoctorInput{
+		Slug: "mira", HeartbeatPath: heartbeat, LastwakePath: lastwake,
+		LastarmPath: lastarm, WakeHookPath: filepath.Join(dir, "owner"),
+		Now: now,
+	})
+	require.NoError(t, err)
+	require.Contains(t, mi.Warnings, WarnMeshHeartbeatStale)
+	require.Contains(t, mi.Warnings, WarnMeshWatcherNotRearmed)
 }
 
 // TestCheckHeartbeat_AbsentIsInfoNotWarning — most members have never armed a

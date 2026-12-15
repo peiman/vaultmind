@@ -90,10 +90,10 @@ func TestWriteIndexStatusUnknown_SaysSoAndWhy(t *testing.T) {
 		IndexStatusReason: "scanning vault: lstat /gone: no such file or directory",
 	}))
 	out := buf.String()
-	assert.Contains(t, out, "unknown")
+	assert.Contains(t, out, "could not be checked")
 	assert.Contains(t, out, "no such file or directory", "the reason, not just the state")
-	assert.Contains(t, out, "NOT reliable",
-		"the findings below it are absences of evidence, not evidence of absence")
+	assert.Contains(t, out, "findings below are not reliable",
+		"findings below are not reliable")
 }
 
 // A current or stale vault is already described by the lines around it; a

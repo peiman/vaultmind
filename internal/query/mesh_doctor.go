@@ -39,6 +39,9 @@ const (
 	// StatusMeshNotEnrolled: pinned + registry verified, but the member slug has
 	// no live binding (enroll-add pending).
 	StatusMeshNotEnrolled = "not-enrolled"
+	// StatusMeshUnresolved means the operator supplied mesh evidence but doctor
+	// could not resolve the agent name needed to identify its binding.
+	StatusMeshUnresolved = "unresolved"
 	// StatusMeshKeyMismatch: pinned + binding resolved, but the running signer
 	// does NOT hold the binding's key (wrong signer/key).
 	StatusMeshKeyMismatch = "key-mismatch"
@@ -96,41 +99,39 @@ const (
 // Warning strings (SSOT) — each drives both the human Warnings slice and an
 // envelope.AddWarning in the cmd layer.
 const (
-	WarnMeshKeyMode      = "identity key file is not 0600 (custody mode is wrong)"
-	WarnMeshKeySize      = "identity key file is not the expected ed25519 private-key size"
-	WarnMeshUnpinned     = "registry self-consistent (daemon-advertised root), NOT authenticated — enroll persists a pin, or pass --mesh-root-pubkey"
-	WarnMeshNotEnrolled  = "your slug is not in the network registry yet (enroll-add pending?)"
-	WarnMeshKeyMismatch  = "your binding exists but the running signer does not hold its key (wrong signer/key?)"
-	WarnMeshUnverifiable = "the network registry did not verify against your pinned root (bad signature, stale, or rolled back)"
+	WarnMeshKeyMode      = "the identity key file has the wrong permissions; run `chmod 600 <key-file>`"
+	WarnMeshKeySize      = "the identity key file has the wrong size; replace it with a valid ed25519 private key"
+	WarnMeshUnpinned     = "the registry checks out against the root the daemon reports, but that root is not pinned, so it is not authenticated; run `vaultmind identity enroll` or pass `--mesh-root-pubkey`"
+	WarnMeshNotEnrolled  = "the agent name is not in the network registry; a network admin runs `vaultmind identity enroll-add` for this agent"
+	WarnMeshKeyMismatch  = "the signer is down or is running with a different key; start the signer that holds the registered key"
+	WarnMeshUnverifiable = "the network registry does not verify against the pinned root; provide a current signed registry or fix the signature"
 	// WarnMeshRegistryNotSigned: the bytes are not a signed-registry envelope
 	// at all. Live 2026-09-22: agents.yaml (the roster) passed as the registry
 	// was reported as a bad signature, which sends the reader hunting tampering.
 	// These warnings name the local copy and epoch because #501 showed that a
 	// stale local copy can be mistaken for the hub's current registry, causing
 	// an urgent and needless re-sign when the hub already has a newer epoch.
-	WarnMeshRegistryDueSoonFmt = "the registry copy at %s (epoch %d) has %d day(s) left before the hub refuses it — if the hub already runs a newer epoch, update this copy; otherwise re-sign and deploy"
-	WarnMeshRegistryNotSigned  = "the registry file is not a readable signed registry (truncated, corrupt, or not a registry at all — " +
-		"agents.yaml is the roster, not the registry); point --mesh-registry at the file its registry_path names, " +
-		"or fetch <daemon_url>/.well-known/vaultmind-directory"
-	WarnMeshNoRegistry         = "no registry available to verify (daemon unreachable and no --mesh-registry given)"
-	WarnMeshEnforcementOff     = "message-signature enforcement is NOT YET active (advisory mode is a no-op today)"
-	WarnMeshHeartbeatStale     = "wake-watcher heartbeat is stale — the watcher may be present-but-dead"
-	WarnMeshFreshnessUnchecked = "registry freshness UNCHECKED — no registry to read (declare registry_path in agents.yaml); staleness is UNKNOWN, not OK"
+	WarnMeshRegistryDueSoonFmt = "the registry copy at %s (epoch %d) has %d day(s) left before the hub refuses it; update it from the hub or re-sign and deploy it"
+	WarnMeshRegistryNotSigned  = "the registry file was read but is not a signed registry; agents.yaml is the roster, not the signed registry; point `--mesh-registry` at the file named by `registry_path` or fetch `/.well-known/vaultmind-directory`"
+	WarnMeshNoRegistry         = "no registry is available to verify; pass `--mesh-registry <path>` or make the daemon reachable"
+	WarnMeshEnforcementOff     = "the daemon does not check message signatures yet, so a forged signature would not be caught; nothing to change until enforcement ships"
+	WarnMeshHeartbeatStale     = "the watcher heartbeat is older than 90 seconds; start the watcher or enable the agent-chat wake hook"
+	WarnMeshFreshnessUnchecked = "registry freshness could not be checked because no registry was available; declare `registry_path` in agents.yaml or pass `--mesh-registry <path>`"
 	// WarnMeshRegistryUnreadable: a path WAS declared and could not be read.
 	// A typo'd or rotated registry_path is a config error; degrading it to
 	// silence gives the same output as never having declared one.
-	WarnMeshRegistryUnreadable = "the declared registry file could not be read — check registry_path in agents.yaml"
+	WarnMeshRegistryUnreadable = "the declared registry file could not be read; correct `registry_path` in agents.yaml"
 	// WarnMeshSelfConsistencyFailed is the UNPINNED twin of Unverifiable. The
 	// pinned wording blames "your pinned root", which on this path the
 	// operator does not have — two warnings in one section, one saying you
 	// have no pin and the other blaming it.
-	WarnMeshSelfConsistencyFailed = "the registry did NOT verify against the daemon-advertised root — it is not even self-consistent (bad signature, stale, or rolled back)"
+	WarnMeshSelfConsistencyFailed = "the registry does not verify against the daemon-advertised root; provide a current signed registry"
 	// WarnMeshRegistryAging: older than doctor's conservative default, with no
 	// declared hub bound to check against. Deliberately advisory: doctor cannot
 	// know when the hub refuses unless the operator declares its bound, and a
 	// present-tense "sends are refused" that is false most days trains people
 	// to filter the one day it is true.
-	WarnMeshRegistryAging = "the registry is older than doctor's conservative 24h default and the hub's bound is NOT declared — declare registry_max_staleness_secs in agents.yaml so this can be judged"
+	WarnMeshRegistryAging = "the registry is older than 24 hours and the hub freshness limit is not declared; set `registry_max_staleness_secs` in agents.yaml"
 	// WarnMeshRegistryStaleFmt: the registry verifies against its root but is
 	// older than the freshness bound. Named separately from Unverifiable
 	// because the fix is different (re-sign and redeploy, not investigate a
@@ -142,25 +143,28 @@ const (
 	// freshness question was never asked. Named because "disabled" and
 	// "healthy" printed identically — the same reasoning that produced
 	// WarnMeshHeartbeatUnresolved: a check that cannot run is not a pass.
-	WarnMeshRegistryStaleFmt = "the registry copy at %s (epoch %d) is past the hub's freshness bound — if the hub already runs a newer epoch, update this copy; otherwise signed sends are refused: re-sign and deploy"
+	WarnMeshRegistryStaleFmt  = "the registry copy at %s (epoch %d) is past the hub's freshness limit; if the hub already runs a newer epoch, update this copy, otherwise signed sends are refused (reads still work): re-sign and deploy"
+	WarnMeshRegistryWindowFmt = "the registry copy at %s (epoch %d) is outside its signed validity window; use a registry valid now, then re-sign and deploy it"
 	// WarnMeshHeartbeatUnresolved: the check could not run. Rendering silence
 	// (or a filesystem verdict) here is how a seven-day-dead watcher reported
 	// "not found" — the checker had no path and never looked.
-	WarnMeshHeartbeatUnresolved = "watcher heartbeat path is UNRESOLVED (no agent slug) — watcher liveness is UNKNOWN, not OK"
+	WarnMeshHeartbeatUnresolved = "the agent name could not be resolved, so the watcher heartbeat was not checked; set `AGENT_CHAT_PROJECT_PATH` or pass `--mesh-slug`, then rerun `vaultmind doctor`"
 	// WarnMeshWatcherNotRearmed: lastwake is newer than lastarm. The watcher
 	// fired, the session was re-invoked, and nobody armed a successor — every
 	// message since is landing in silence. This is the one check that fires on
 	// the real 2026-08-16 death.
-	WarnMeshWatcherNotRearmed = "the watcher woke and was never re-armed — you are not being woken for messages"
+	WarnMeshWatcherNotRearmed = "the watcher woke but was not re-armed, so new messages may not wake this agent; restart the watcher"
+	WarnMeshWakeHookDown      = "the Claude Code wake hook reported down; fix its agent-chat connection and rerun claude-code-wake.sh"
 )
 
 // Heartbeat states. Three distinct non-green diagnoses with three different
 // fixes; collapsing any two is how the last one hid.
 const (
-	HeartbeatUnresolved = "unresolved" // no path — the check could not run
-	HeartbeatAbsent     = "absent"     // path known; no file (watcher never armed)
-	HeartbeatStale      = "stale"      // file present; mtime outside the window
-	HeartbeatFresh      = "fresh"
+	HeartbeatUnresolved    = "unresolved" // no path — the check could not run
+	HeartbeatAbsent        = "absent"     // path known; no file (watcher never armed)
+	HeartbeatStale         = "stale"      // file present; mtime outside the window
+	HeartbeatFresh         = "fresh"
+	HeartbeatAgentChatHook = "agent-chat-hook"
 )
 
 // MeshSigner is the keyless signing seam: doctor asks the SIGNER (over the UDS)
@@ -207,8 +211,13 @@ type MeshDoctorInput struct {
 	Signer         MeshSigner // keyless proof-of-possession
 
 	// Tier-3 reachability.
-	Daemon        MeshDaemonClient
-	HeartbeatPath string
+	Daemon            MeshDaemonClient
+	HeartbeatPath     string
+	SkipWatcherChecks bool
+	WakeHookPath      string
+	WakeHookWarning   string
+	WakeHookRunning   bool
+	WakeHookStatus    string
 	// LastwakePath / LastarmPath feed the re-arm check; either empty disables it.
 	LastwakePath string
 	LastarmPath  string
@@ -251,6 +260,8 @@ type DoctorMeshIdentity struct {
 	// about a file whose location is undisclosed cannot be audited, and an
 	// undisclosed path is exactly how a wrong directory stayed wrong for months.
 	WatcherHeartbeatPath string `json:"watcher_heartbeat_path,omitempty"`
+	WakeHookRunning      bool   `json:"wake_hook_running"`
+	WakeHookStatus       string `json:"wake_hook_status,omitempty"`
 	// WatcherRearmed is false when lastwake postdates lastarm (see checkRearm).
 	WatcherRearmed    bool   `json:"watcher_rearmed"`
 	RegistrySource    string `json:"registry_source,omitempty"`
@@ -355,6 +366,10 @@ func checkRegistryFreshness(mi *DoctorMeshIdentity, in MeshDoctorInput, regBytes
 	mi.RegistrySource = registryWarningSource(in.RegistrySource)
 	mi.RegistryEpoch = epoch
 	mi.RegistryValidFrom = time.Unix(validFrom, 0).UTC().Format(time.RFC3339)
+	if registryOutsideSignedWindow(validFrom, validUntil, now) {
+		mi.addWarning(fmt.Sprintf(WarnMeshRegistryWindowFmt, mi.RegistrySource, mi.RegistryEpoch))
+		return
+	}
 	// The DECLARED bound decides the refusal verdict; the hardcoded default is
 	// only ever an early-warning heuristic and must be worded as one.
 	if in.MaxStaleness > 0 {
@@ -370,6 +385,11 @@ func checkRegistryFreshness(mi *DoctorMeshIdentity, in MeshDoctorInput, regBytes
 	if registry.IsStaleAt(validFrom, validUntil, now, doctorMaxStaleness) {
 		mi.addWarning(WarnMeshRegistryAging)
 	}
+}
+
+func registryOutsideSignedWindow(validFrom, validUntil int64, now time.Time) bool {
+	nowUnix := now.Unix()
+	return nowUnix < validFrom || nowUnix > validUntil
 }
 
 // unverifiableWarning picks wording the operator can act on: blaming "your
@@ -449,8 +469,19 @@ func signerReachable(socketPath string) bool {
 // registry bytes fetched from the daemon (for tier-2 reuse) — empty when the
 // caller supplied an offline registry or the daemon is unreachable/plaintext.
 func evaluateTier3(ctx context.Context, mi *DoctorMeshIdentity, in *MeshDoctorInput) []byte {
-	checkHeartbeat(mi, in.HeartbeatPath, in.Now)
-	checkRearm(mi, in.LastwakePath, in.LastarmPath)
+	if in.WakeHookWarning != "" {
+		mi.addWarning(in.WakeHookWarning)
+	}
+	if in.SkipWatcherChecks {
+		mi.WatcherHeartbeatState = HeartbeatAgentChatHook
+		mi.WatcherHeartbeatPath = in.WakeHookPath
+		mi.WatcherRearmed = true
+		mi.WakeHookRunning = in.WakeHookRunning
+		mi.WakeHookStatus = in.WakeHookStatus
+	} else {
+		checkHeartbeat(mi, in.HeartbeatPath, in.Now)
+		checkRearm(mi, in.LastwakePath, in.LastarmPath)
+	}
 
 	// An OFFLINE registry the operator handed us stands on its own. Returning
 	// nil here discarded it the moment no daemon answered, which is the normal
@@ -632,7 +663,12 @@ func evaluateUnpinned(ctx context.Context, mi *DoctorMeshIdentity, in MeshDoctor
 			mi.NetworkID = root.NetworkID
 		}
 	case strings.Contains(verr.Error(), registry.ErrStale):
-		mi.addWarning(fmt.Sprintf(WarnMeshRegistryStaleFmt, registryWarningSource(in.RegistrySource), registryWarningEpoch(regBytes)))
+		if validFrom, validUntil, ferr := registry.Freshness(env); ferr == nil &&
+			(in.Now.Unix() < validFrom || in.Now.Unix() > validUntil) {
+			mi.addWarning(fmt.Sprintf(WarnMeshRegistryWindowFmt, registryWarningSource(in.RegistrySource), registryWarningEpoch(regBytes)))
+		} else {
+			mi.addWarning(fmt.Sprintf(WarnMeshRegistryStaleFmt, registryWarningSource(in.RegistrySource), registryWarningEpoch(regBytes)))
+		}
 	default:
 		mi.addWarning(WarnMeshSelfConsistencyFailed)
 	}
@@ -651,6 +687,12 @@ func evaluatePinned(mi *DoctorMeshIdentity, in MeshDoctorInput, regBytes []byte)
 	if err != nil {
 		mi.Status = StatusMeshUnverifiable
 		mi.addWarning(WarnMeshRegistryNotSigned)
+		return
+	}
+	if validFrom, validUntil, ferr := registry.Freshness(env); ferr == nil &&
+		registryOutsideSignedWindow(validFrom, validUntil, in.Now) {
+		mi.Status = StatusMeshUnverifiable
+		mi.addWarning(fmt.Sprintf(WarnMeshRegistryWindowFmt, registryWarningSource(in.RegistrySource), registryWarningEpoch(regBytes)))
 		return
 	}
 	reg, _, err := registry.VerifyAndLoad(in.PinnedRootPub, env, 0, in.Now, signatureAgeBound)
