@@ -187,7 +187,11 @@ func TestAgentChatWakeHookUsesAdapterParticipantKeyAndLiveness(t *testing.T) {
 	require.True(t, inspectAgentChatWakeHook("different", now).active)
 	require.Equal(t, owner, agentChatWakeHookPath("different", now))
 
-	require.NoError(t, os.WriteFile(filepath.Join(hook, "down-reported"), []byte("session 1"), 0o600))
+	// Set the down file's time explicitly: Linux stamps files from a coarse
+	// clock, so a fresh write can read as older than time.Now() above.
+	down := filepath.Join(hook, "down-reported")
+	require.NoError(t, os.WriteFile(down, []byte("session 1"), 0o600))
+	require.NoError(t, os.Chtimes(down, now.Add(time.Second), now.Add(time.Second)))
 	require.True(t, inspectAgentChatWakeHook("different", now).active)
 	require.Equal(t, query.WarnMeshWakeHookDown, inspectAgentChatWakeHook("different", now).warning)
 }
