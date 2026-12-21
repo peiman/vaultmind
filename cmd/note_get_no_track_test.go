@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/peiman/vaultmind/internal/cmdutil"
@@ -127,5 +128,11 @@ func TestNoteGetNoTrackJSONOutputMatchesTrackedOutput(t *testing.T) {
 	observer, _, err := runRootCmd(t, "note", "get", "concept-alpha", "--vault", vault, "--json", "--no-track")
 	require.NoError(t, err)
 
-	assert.Equal(t, tracked.String(), observer.String())
+	// The two runs can straddle a second boundary, so the envelope timestamp
+	// may differ; every other byte must match.
+	assert.Equal(t,
+		envelopeTimestamp.ReplaceAllString(tracked.String(), `"timestamp":""`),
+		envelopeTimestamp.ReplaceAllString(observer.String(), `"timestamp":""`))
 }
+
+var envelopeTimestamp = regexp.MustCompile(`"timestamp":"[^"]*"`)
