@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `note get --no-track` test no longer fails when its two runs fall on either side of a second boundary.
 - A wake-hook doctor test no longer fails on Linux CI when the file system stamps a fresh file slightly before the test's clock reading.
 - A stop signal that arrives as a once-mode signer starts no longer makes it exit with "not listening" (#500).
 - `doctor` now identifies the local registry copy and epoch behind freshness warnings, avoiding unnecessary re-signing when the hub already has a newer epoch (#501).
