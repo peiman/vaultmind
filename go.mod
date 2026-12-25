@@ -13,10 +13,10 @@ require (
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/go-git/go-billy/v5 v5.9.2
 	github.com/go-git/go-git/v5 v5.19.5
-	github.com/gomlx/go-huggingface v0.4.40
+	github.com/gomlx/go-huggingface v0.4.49
 	github.com/gowebpki/jcs v1.0.2
 	github.com/klippa-app/go-pdfium v1.22.0
-	github.com/knights-analytics/hugot v0.9.0
+	github.com/knights-analytics/hugot v0.9.1
 	github.com/mattn/go-isatty v0.0.24
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nlpodyssey/gopickle v0.3.0
@@ -60,6 +60,7 @@ require (
 	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/eliben/go-sentencepiece v0.7.0 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect
@@ -71,12 +72,13 @@ require (
 	github.com/gofrs/flock v0.13.2 // indirect
 	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
-	github.com/gomlx/compute v0.1.33 // indirect
-	github.com/gomlx/compute-onnx v0.1.33 // indirect
+	github.com/gomlx/compute v0.1.41 // indirect
+	github.com/gomlx/compute-cuda v0.1.6 // indirect
+	github.com/gomlx/compute-onnx v0.1.42 // indirect
 	github.com/gomlx/exceptions v0.0.3 // indirect
-	github.com/gomlx/go-xla v0.4.33 // indirect
-	github.com/gomlx/gomlx v0.28.39 // indirect
-	github.com/gomlx/onnx-gomlx v0.5.36 // indirect
+	github.com/gomlx/go-xla v0.4.41 // indirect
+	github.com/gomlx/gomlx v0.28.48 // indirect
+	github.com/gomlx/onnx-gomlx v0.5.45 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
@@ -90,7 +92,7 @@ require (
 	github.com/mattn/go-localereader v0.0.1 // indirect
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/mfridman/interpolate v0.0.2 // indirect
-	github.com/microsoft/onnxruntime/go v0.0.0-20261117191608-63163cb01727 // indirect
+	github.com/microsoft/onnxruntime/go v0.0.0-20261212055758-f7dc7e6c9ae7 // indirect
 	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/muesli/termenv v0.16.0 // indirect
@@ -113,8 +115,8 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
-	golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d // indirect
-	golang.org/x/image v0.48.0 // indirect
+	golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
