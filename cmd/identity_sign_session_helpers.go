@@ -5,6 +5,7 @@ package cmd
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -44,6 +45,22 @@ func resolveOwnSessionBinding(now time.Time) (identitycli.OwnBinding, error) {
 		KeyEpoch: int64(b.KeyEpoch),
 		PubKey:   b.PubKey.Bytes(),
 	}, nil
+}
+
+// sessionMismatchError adds the slug, project path and signer socket to a key
+// mismatch. A wrong project path resolves another agent's slug, and a missing
+// --signer-socket reaches the default signer, which may hold another agent's
+// key. Any other error, and nil, is returned as it is.
+func sessionMismatchError(err error, b identitycli.OwnBinding, project, socket string, isDefault bool) error {
+	if !errors.Is(err, identitycli.ErrSessionKeyMismatch) {
+		return err
+	}
+	origin := ""
+	if isDefault {
+		origin = " (the default, because no signer socket was given or configured)"
+	}
+	return fmt.Errorf("%w: slug %q from project path %q, signed by the signer at %q%s",
+		err, b.Slug, project, socket, origin)
 }
 
 func loadOwnSessionRegistry(root ed25519.PublicKey, now time.Time) (registry.Registry, error) {

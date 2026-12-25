@@ -21,7 +21,7 @@ func init() {
 func runIdentitySignSession(cmd *cobra.Command, _ []string) error {
 	challenge := getConfigValueWithFlags[string](cmd, "challenge", config.KeyAppIdentitysignsessionChallenge)
 	networkID := getConfigValueWithFlags[string](cmd, "network-id", config.KeyAppIdentitysignsessionNetworkId)
-	sockPath, err := sessionSignerSocket(cmd)
+	sockPath, isDefault, err := sessionSignerSocket(cmd)
 	if err != nil {
 		return err
 	}
@@ -31,17 +31,20 @@ func runIdentitySignSession(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	client := &signer.Client{SocketPath: sockPath}
-	return identitycli.SignSession(cmd.OutOrStdout(), client, binding, challenge, networkID, now)
+	err = identitycli.SignSession(cmd.OutOrStdout(), client, binding, challenge, networkID, now)
+	return sessionMismatchError(err, binding, projectPath(), sockPath, isDefault)
 }
 
-func sessionSignerSocket(cmd *cobra.Command) (string, error) {
+// sessionSignerSocket returns the socket to sign with and whether it is the
+// default one because none was given.
+func sessionSignerSocket(cmd *cobra.Command) (string, bool, error) {
 	sockPath := getConfigValueWithFlags[string](cmd, "signer-socket", config.KeyAppIdentitysignsessionSignerSocket)
 	if sockPath != "" {
-		return sockPath, nil
+		return sockPath, false, nil
 	}
 	p, err := defaultSignerSocketPath()
 	if err != nil {
-		return "", fmt.Errorf("resolving signer socket path: %w", err)
+		return "", false, fmt.Errorf("resolving signer socket path: %w", err)
 	}
-	return p, nil
+	return p, true, nil
 }

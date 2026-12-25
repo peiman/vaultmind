@@ -143,7 +143,7 @@ func TestSignSession_FailClosedWritesNothing(t *testing.T) {
 			binding: binding,
 			chal:    challenge,
 			net:     networkID,
-			want:    ErrSessionKeyMismatch,
+			want:    ErrSessionKeyMismatch.Error(),
 		},
 		{
 			name:    "unusable pubkey is not signed",

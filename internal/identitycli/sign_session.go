@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -20,9 +21,6 @@ const (
 	// ErrSessionBadPubKey is returned when the resolved binding pubkey is not a
 	// usable ed25519 key. The signer is not called.
 	ErrSessionBadPubKey = "identitycli: resolved binding pubkey is not a usable ed25519 key"
-	// ErrSessionKeyMismatch is returned when the signer produced a signature that
-	// does not verify under the resolved binding. Nothing is written.
-	ErrSessionKeyMismatch = "identitycli: signature does not verify under the resolved binding"
 	// ErrSessionNoSlug is returned when this project has no agent slug.
 	ErrSessionNoSlug = "identitycli: no agent slug for this project"
 	// ErrSessionNoPin is returned when no network root is pinned.
@@ -34,6 +32,11 @@ const (
 	// ErrSessionNotEnrolled is returned when the slug has no live binding.
 	ErrSessionNotEnrolled = "identitycli: agent is not enrolled"
 )
+
+// ErrSessionKeyMismatch is returned when the signer produced a signature that
+// does not verify under the resolved binding. Nothing is written. It is a
+// sentinel so the command can add which slug and socket were used.
+var ErrSessionKeyMismatch = errors.New("identitycli: signature does not verify under the resolved binding")
 
 // OwnBinding is the signer's own registry binding. SignSession stamps Slug and
 // KeyEpoch into the statement and requires the signature to verify under
@@ -88,7 +91,7 @@ func SignSession(out io.Writer, client SignerClient, binding OwnBinding, challen
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("%s", ErrSessionKeyMismatch)
+		return ErrSessionKeyMismatch
 	}
 	outJSON, err := json.Marshal(sessionSignResult{
 		Statement: st,
