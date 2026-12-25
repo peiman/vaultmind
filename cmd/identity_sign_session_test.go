@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,7 +167,13 @@ func TestIdentitySignSession_FailClosed(t *testing.T) {
 		sock := startCmdSignerWithKey(t, wrongPriv)
 		out, _, err := runRootCmd(t, "identity", "sign-session",
 			"--challenge", challenge, "--network-id", networkID, "--signer-socket", sock)
-		require.ErrorContains(t, err, identitycli.ErrSessionKeyMismatch)
+		require.ErrorIs(t, err, identitycli.ErrSessionKeyMismatch)
+		// Name both inputs that can cause a mismatch, so one failure is enough
+		// to tell a wrong socket from a wrong project path.
+		require.ErrorContains(t, err, `slug "mira"`)
+		require.ErrorContains(t, err, projectPath())
+		require.ErrorContains(t, err, sock)
+		assert.NotContains(t, err.Error(), "default")
 		assert.Empty(t, out.String())
 	})
 
@@ -261,4 +268,55 @@ func TestIdentitySignSession_FailClosed(t *testing.T) {
 		require.ErrorContains(t, err, registry.ErrStale)
 		assert.Empty(t, out.String())
 	})
+}
+
+// With no socket given or configured the command signs through the default
+// socket, which on a machine with several agents belongs to one of them. Run
+// the command itself, so the "default" note cannot be dropped on the way.
+func TestIdentitySignSession_MismatchOnDefaultSocketSaysDefault(t *testing.T) {
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	sessionMesh(t, pub)
+
+	// A short state dir: a Unix socket path must stay under about 104 bytes.
+	state, err := os.MkdirTemp("", "vmst")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(state) })
+	t.Setenv("XDG_STATE_HOME", state)
+	prev := viper.Get(config.KeyAppIdentitysignsessionSignerSocket)
+	viper.Set(config.KeyAppIdentitysignsessionSignerSocket, "")
+	t.Cleanup(func() { viper.Set(config.KeyAppIdentitysignsessionSignerSocket, prev) })
+	defaultSock, err := defaultSignerSocketPath()
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(defaultSock, state), "must not reach a real signer: %s", defaultSock)
+	require.NoError(t, os.MkdirAll(filepath.Dir(defaultSock), 0o700))
+	require.NoError(t, os.Symlink(startCmdSignerWithKey(t, otherPriv), defaultSock))
+
+	out, _, err := runRootCmd(t, "identity", "sign-session",
+		"--challenge", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x11}, 32)),
+		"--network-id", "vmnet1:00112233445566778899aabbccddeeff")
+	require.ErrorIs(t, err, identitycli.ErrSessionKeyMismatch)
+	assert.ErrorContains(t, err, defaultSock)
+	assert.ErrorContains(t, err, "the default, because no signer socket was given or configured")
+	assert.Empty(t, out.String())
+}
+
+func TestSessionSignerSocket_ReportsWhetherItIsTheDefault(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	prev := viper.Get(config.KeyAppIdentitysignsessionSignerSocket)
+	t.Cleanup(func() { viper.Set(config.KeyAppIdentitysignsessionSignerSocket, prev) })
+
+	viper.Set(config.KeyAppIdentitysignsessionSignerSocket, "")
+	path, isDefault, err := sessionSignerSocket(identitySignSessionCmd)
+	require.NoError(t, err)
+	assert.True(t, isDefault)
+	assert.Equal(t, signerSocketFilename, filepath.Base(path))
+
+	viper.Set(config.KeyAppIdentitysignsessionSignerSocket, "/tmp/own.sock")
+	path, isDefault, err = sessionSignerSocket(identitySignSessionCmd)
+	require.NoError(t, err)
+	assert.False(t, isDefault)
+	assert.Equal(t, "/tmp/own.sock", path)
 }
