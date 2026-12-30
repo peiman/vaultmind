@@ -126,6 +126,9 @@ var globalOwners = map[string][]string{
 	// would split the default. The read lives in this file, not in ask.go or
 	// search.go (ADR-102).
 	"retrieval.go": {"app.retrieval"},
+	// An agent has one key: sign-session falls back to the signer configured
+	// for sign-envelope (#520). This one key only, not the whole namespace.
+	"agent_signer_socket_helpers.go": {"app.identitysignenvelope.signer_socket"},
 }
 
 // ownedPrefixes resolves which namespaces a command file may read from.

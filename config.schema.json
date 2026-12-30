@@ -1217,7 +1217,7 @@
             },
             "signer_socket": {
               "default": "",
-              "description": "Signer socket path (default: XDG state dir)",
+              "description": "Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir)",
               "type": "string"
             }
           },
