@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `identity sign-session` now uses the signer socket configured for `sign-envelope` when it has none of its own. Before, an agent with only that setting could send messages but not sign in to read its inbox (#520).
 - `identity sign-session` now names the slug, project path and signer socket when the signature doesn't match the registered key, and says when the socket is only the default.
 - A `note get --no-track` test no longer fails when its two runs fall on either side of a second boundary.
 - A wake-hook doctor test no longer fails on Linux CI when the file system stamps a fresh file slightly before the test's clock reading.

@@ -36,9 +36,13 @@ func runIdentitySignSession(cmd *cobra.Command, _ []string) error {
 }
 
 // sessionSignerSocket returns the socket to sign with and whether it is the
-// default one because none was given.
+// default one because none was given. sign-session's own setting wins over the
+// one configured for sending.
 func sessionSignerSocket(cmd *cobra.Command) (string, bool, error) {
 	sockPath := getConfigValueWithFlags[string](cmd, "signer-socket", config.KeyAppIdentitysignsessionSignerSocket)
+	if sockPath == "" {
+		sockPath = sendingSignerSocket(cmd)
+	}
 	if sockPath != "" {
 		return sockPath, false, nil
 	}
