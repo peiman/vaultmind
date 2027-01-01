@@ -27,6 +27,7 @@ import (
 // `vaultmind doctor` already reports the same drift for an installed vault at
 // runtime. This is that check pointed at the repo itself, in CI, before release.
 func TestDogfoodHooksMatchEmbedded(t *testing.T) {
+	t.Parallel()
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
 	localDir := filepath.Join(repoRoot, ".claude", "scripts")

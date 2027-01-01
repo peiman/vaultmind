@@ -93,6 +93,7 @@ func (f *captureFixture) run(t *testing.T, extraEnv ...string) string {
 // sessions that captured perfectly and distilled nothing otherwise looks
 // identical to a run that grew the vault.
 func TestCaptureHook_AccumulationNamesTheDeskEntryWhenOneExists(t *testing.T) {
+	t.Parallel()
 	f := newCaptureFixture(t, true)
 	require.NoError(t, os.WriteFile(filepath.Join(f.deskDir, "2026-08-16-something-landed.md"),
 		[]byte("---\ntype: journal\n---\nsess1234\n"), 0o600))
@@ -104,6 +105,7 @@ func TestCaptureHook_AccumulationNamesTheDeskEntryWhenOneExists(t *testing.T) {
 }
 
 func TestCaptureHook_AccumulationSaysNoWhenTheSessionKeptNothing(t *testing.T) {
+	t.Parallel()
 	f := newCaptureFixture(t, true)
 
 	body := f.run(t)
@@ -116,6 +118,7 @@ func TestCaptureHook_AccumulationSaysNoWhenTheSessionKeptNothing(t *testing.T) {
 // configured and none at the default path, "Desk entry: NO" would be a
 // fabricated finding rather than a measurement.
 func TestCaptureHook_NoDeskMeansNoAccumulationSection(t *testing.T) {
+	t.Parallel()
 	f := newCaptureFixture(t, false)
 
 	body := f.run(t)
@@ -126,6 +129,7 @@ func TestCaptureHook_NoDeskMeansNoAccumulationSection(t *testing.T) {
 // The desk is not always inside the vault — an agent's desk is often its own
 // vault, which is the layout the arc-distillation docs describe.
 func TestCaptureHook_DeskDirIsConfigurable(t *testing.T) {
+	t.Parallel()
 	f := newCaptureFixture(t, false)
 	elsewhere := filepath.Join(t.TempDir(), "my-desk")
 	require.NoError(t, os.MkdirAll(elsewhere, 0o750))
@@ -140,6 +144,7 @@ func TestCaptureHook_DeskDirIsConfigurable(t *testing.T) {
 // Appending twice must not produce two sections — SessionEnd can fire more than
 // once for a session.
 func TestCaptureHook_AccumulationIsIdempotent(t *testing.T) {
+	t.Parallel()
 	f := newCaptureFixture(t, true)
 
 	f.run(t)

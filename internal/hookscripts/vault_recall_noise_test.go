@@ -76,6 +76,7 @@ func runRecallHookLog(t *testing.T, prompt string) (stdout, invocations string) 
 // half that mattered. The fix belongs in the hook, not in a resolution to read
 // more carefully.
 func TestRecallHook_SkipsMachineGeneratedPrompts(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"task notification": `<task-notification>
 <task-id>bx22yo6wo</task-id>
@@ -103,6 +104,7 @@ correction to Part 3, item C3: the count is FIVE, not six, and here is why in de
 // The guard must not silence the channel it exists to protect. A real question
 // still queries and still injects.
 func TestRecallHook_RealQuestionStillQueries(t *testing.T) {
+	t.Parallel()
 	out, queried := runRecallHook(t, "how does spreading activation interact with the noise floor?")
 	assert.True(t, queried, "a genuine question must still reach the vault")
 	assert.NotEmpty(t, strings.TrimSpace(out), "and must still inject pointers")
@@ -113,6 +115,7 @@ func TestRecallHook_RealQuestionStillQueries(t *testing.T) {
 // about the hook's own behaviour is exactly the kind the vault may hold
 // something on, and silencing it would be the noise problem inverted.
 func TestRecallHook_MentioningAMarkerIsStillAQuestion(t *testing.T) {
+	t.Parallel()
 	_, queried := runRecallHook(t,
 		"why does the recall hook skip a system-reminder payload instead of ranking it?")
 	assert.True(t, queried,
@@ -123,6 +126,7 @@ func TestRecallHook_MentioningAMarkerIsStillAQuestion(t *testing.T) {
 // 4,686 real recall queries, 2026-09-24). That IS a question — search the
 // words inside it, not the wrapper.
 func TestRecallHook_SearchesTheQuestionInsideAUserQueryWrapper(t *testing.T) {
+	t.Parallel()
 	_, log := runRecallHookLog(t, "<user_query>\ncould you investigate this computer and see what we should do to make sure it is secure?\n</user_query>")
 	require.NotEmpty(t, log, "a wrapped question must still reach the vault")
 	assert.Contains(t, log, "could you investigate this computer")

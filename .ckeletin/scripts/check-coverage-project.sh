@@ -1,104 +1,134 @@
 #!/bin/bash
-# Check if project coverage meets minimum threshold
-# Similar to codecov/project check
+# Check if project coverage meets the minimum threshold.
+#
+# The profile is produced by `task test`; this checker only validates and
+# grades that profile. It must not produce a second test run.
 #
 # Excludes from coverage calculation:
 # - _tui.go files (TUI code requires interactive testing)
 # - /demo/ directories (demo code is for documentation)
+# - internal/check/executor.go and internal/check/summary.go (TUI helpers)
 
 set -eo pipefail
 
 COVERAGE_FILE="${COVERAGE_FILE:-coverage.txt}"
-MIN_COVERAGE="${MIN_COVERAGE:-85.0}"
+# This was 85.0 when a second test run counted only each package's own tests.
+# This profile also counts code tested from other packages, which measured 0.6
+# points higher on the same commit, so the minimum rose by the same amount.
+MIN_COVERAGE="${MIN_COVERAGE:-85.6}"
 
-if [ ! -f "$COVERAGE_FILE" ]; then
-    echo "❌ Coverage file not found: $COVERAGE_FILE"
-    echo "Run 'task test' first to generate coverage data"
+fail_profile() {
+    echo "❌ Coverage profile is missing, empty, or unparsable: $COVERAGE_FILE"
+    echo "   Run 'task test' first to generate a valid coverage profile"
+    exit 1
+}
+
+if [ ! -f "$COVERAGE_FILE" ] || [ ! -s "$COVERAGE_FILE" ]; then
+    fail_profile
+fi
+
+if ! awk -v min="$MIN_COVERAGE" 'BEGIN { exit !(min ~ /^[0-9]+([.][0-9]+)?$/) }'; then
+    echo "❌ MIN_COVERAGE must be a percentage"
     exit 1
 fi
 
-# Calculate coverage ourselves, excluding TUI and demo code
-# Format: file:line.col,line.col numStatements numHits
-#
-# When using -coverpkg=./..., each test binary emits coverage data for ALL
-# packages. gocovmerge can produce duplicate entries for the same block with
-# different hit counts (e.g., 0 from binaries that don't touch the code, >0
-# from the package's own tests). We deduplicate by taking the maximum hit
-# count per unique block before calculating coverage.
-#
-# Exclusions:
-#   - *_tui.go: Legacy TUI file naming convention
-#   - internal/check/executor.go: TUI executor (split from check_tui.go)
-#   - internal/check/summary.go: TUI summary rendering (split from check_tui.go)
-#   - /demo/: Demo code for documentation
-
-# Calculate per-package coverage from go test output.
-#
-# The primary coverage file (coverage.txt) uses -coverpkg=./... which instruments
-# each source file once per test binary. This creates overlapping coverage blocks
-# with different boundaries that inflate the total statement count and undercount
-# actual coverage. For accurate threshold enforcement, we generate a separate
-# per-package coverage profile where each package is only instrumented once.
-PERPKG_COV=$(mktemp)
-GO_TEST_ERR=$(mktemp)
-trap 'rm -f "$PERPKG_COV" "$GO_TEST_ERR"' EXIT
-
-# Run inside the if-condition so set -e doesn't abort before we can surface
-# the go test stderr. A failing `go test -tags dev` means the tree is broken;
-# falling back to the primary profile would let a broken tree pass (fail-open)
-if ! go test -tags dev -coverprofile="$PERPKG_COV" -covermode=atomic ./... ./.ckeletin/pkg/... 2> "$GO_TEST_ERR" \
-    || [ ! -s "$PERPKG_COV" ]; then
-    echo "❌ Failed to generate per-package coverage profile"
-    cat "$GO_TEST_ERR" >&2
+# A profile from an earlier run can omit new code and make the gate pass, so
+# refuse one older than any Go file. This compares file times only.
+if ! go_files=$(git ls-files -co --exclude-standard -- '*.go' 2>/dev/null); then
+    echo "❌ Cannot inspect tracked and untracked Go files for profile freshness"
+    echo "   Run 'task test' first from a Git worktree"
     exit 1
 fi
-
-total_statements=0
-covered_statements=0
-
-while IFS= read -r line; do
-    # Skip mode line, TUI, and demo code
-    if [[ "$line" == mode:* ]] || [[ "$line" == *"_tui.go"* ]] || [[ "$line" == *"/demo/"* ]] \
-       || [[ "$line" == *"internal/check/executor.go"* ]] \
-       || [[ "$line" == *"internal/check/summary.go"* ]]; then
-        continue
+while IFS= read -r go_file; do
+    [ -n "$go_file" ] || continue
+    [ -f "$go_file" ] || continue
+    if [ "$go_file" -nt "$COVERAGE_FILE" ]; then
+        echo "❌ Coverage profile is older than the code it grades"
+        echo "   profile: $COVERAGE_FILE"
+        echo "   newer:   $go_file"
+        echo ""
+        echo "   Run 'task test' first to regenerate coverage.txt"
+        exit 1
     fi
+done <<EOF
+$go_files
+EOF
 
-    if [[ $line =~ ([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
-        stmts="${BASH_REMATCH[1]}"
-        hits="${BASH_REMATCH[2]}"
+# Go coverage format is:
+#   file:start.line,end.line numStatements numHits
+# With -coverpkg, the same block may occur more than once. Keep the maximum
+# hit count for each block, then calculate the percentage in this one awk pass.
+set +e
+coverage_output=$(awk -v min="$MIN_COVERAGE" '
+    NR == 1 {
+        if ($0 !~ /^mode: (set|count|atomic)$/) {
+            invalid = 1
+        }
+        next
+    }
 
-        total_statements=$((total_statements + stmts))
-        if [ "$hits" -gt 0 ]; then
-            covered_statements=$((covered_statements + stmts))
-        fi
-    fi
-done < "$PERPKG_COV"
+    NF != 3 || $1 !~ /^[^:]+:[0-9]+\.[0-9]+,[0-9]+\.[0-9]+$/ || \
+        $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {
+        invalid = 1
+        next
+    }
 
-if [ "$total_statements" -eq 0 ]; then
-    echo "❌ Failed to parse coverage data"
-    exit 1
+    {
+        file = $1
+        sub(/:[0-9]+\.[0-9]+,[0-9]+\.[0-9]+$/, "", file)
+        # Keep the exclusions aligned with the coverage gate documentation.
+        if (file ~ /_tui\.go$/ || file ~ /\/demo\// ||
+            file ~ /internal\/check\/(executor|summary)\.go$/) {
+            next
+        }
+        key = $1 SUBSEP $2
+        if (key in block_hits) {
+            if ($3 > block_hits[key]) {
+                block_hits[key] = $3
+            }
+        } else {
+            block_hits[key] = $3
+        }
+        block_statements[key] = $2
+    }
+
+    END {
+        if (invalid) {
+            print "invalid coverage profile" > "/dev/stderr"
+            exit 1
+        }
+        for (key in block_statements) {
+            total += block_statements[key]
+            if (block_hits[key] > 0) {
+                covered += block_statements[key]
+            }
+        }
+        if (total == 0) {
+            print "coverage profile has zero statements" > "/dev/stderr"
+            exit 1
+        }
+
+        coverage = 100 * covered / total
+        printf "📊 Project Coverage: %.1f%% (%d/%d statements)\n", coverage, covered, total
+        printf "🎯 Minimum Required: %s%%\n", min
+        if (100 * covered >= min * total) {
+            print "✅ Coverage check passed!"
+        } else {
+            print "❌ Coverage check failed!"
+            printf "   Need %.2f%% more coverage to reach %s%%\n", min - coverage, min
+            exit 2
+        }
+    }
+' "$COVERAGE_FILE" 2>&1)
+awk_status=$?
+set -e
+
+if [ -n "$coverage_output" ]; then
+    printf '%s\n' "$coverage_output"
 fi
 
-total_coverage=$(echo "scale=1; $covered_statements * 100 / $total_statements" | bc -l)
-
-# Compare coverage (using bc for floating point comparison)
-if command -v bc &> /dev/null; then
-    result=$(echo "$total_coverage >= $MIN_COVERAGE" | bc -l)
-else
-    # Fallback to awk if bc not available
-    result=$(awk -v tc="$total_coverage" -v min="$MIN_COVERAGE" 'BEGIN {print (tc >= min)}')
-fi
-
-echo "📊 Project Coverage: ${total_coverage}%"
-echo "🎯 Minimum Required: ${MIN_COVERAGE}%"
-
-if [ "$result" -eq 1 ]; then
-    echo "✅ Coverage check passed!"
-    exit 0
-else
-    diff=$(awk -v tc="$total_coverage" -v min="$MIN_COVERAGE" 'BEGIN {printf "%.2f", min - tc}')
-    echo "❌ Coverage check failed!"
-    echo "   Need ${diff}% more coverage to reach ${MIN_COVERAGE}%"
-    exit 1
-fi
+case "$awk_status" in
+    0) ;;
+    2) exit 1 ;; # a good profile with too little coverage; already reported
+    *) fail_profile ;;
+esac

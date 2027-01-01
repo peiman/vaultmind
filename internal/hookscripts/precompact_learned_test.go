@@ -57,6 +57,7 @@ func precompactMessage(t *testing.T, env []string) string {
 }
 
 func TestPrecompact_AsksWhatTheSegmentTaughtAboutTheCode(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, true)
 
 	msg := precompactMessage(t, e.env)
@@ -67,12 +68,14 @@ func TestPrecompact_AsksWhatTheSegmentTaughtAboutTheCode(t *testing.T) {
 }
 
 func TestPrecompact_WithoutAKnowledgeVaultThereIsNoCodeStep(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, false)
 
 	assert.NotContains(t, precompactMessage(t, e.env), learnedStep)
 }
 
 func TestPrecompact_TheCodeStepStaysAfterTheDeskEntryIsWritten(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, true)
 	today := time.Now().Format("2006-01-02")
 	require.NoError(t, os.WriteFile(filepath.Join(e.identity, "journal", today+"-done.md"), []byte("x"), 0o600))
@@ -87,6 +90,7 @@ func TestPrecompact_TheCodeStepStaysAfterTheDeskEntryIsWritten(t *testing.T) {
 // it looked like a knowledge vault — and, listed first, was named as the
 // place for lessons (found live, 2026-09-26).
 func TestPrecompact_LessonsGoToTheKnowledgeVaultNotTheDesk(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, true)
 	desk := filepath.Join(filepath.Dir(e.identity), "desk")
 	require.NoError(t, os.MkdirAll(filepath.Join(desk, "journal"), 0o750))
@@ -102,6 +106,7 @@ func TestPrecompact_LessonsGoToTheKnowledgeVaultNotTheDesk(t *testing.T) {
 // When the desk lives inside the knowledge vault (its journal/), that vault is
 // still where lessons go.
 func TestPrecompact_ADeskInsideTheKnowledgeVaultKeepsIt(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, true)
 	env := append(append([]string{}, e.env...),
 		"VAULTMIND_VAULT="+e.kb, "VAULTMIND_VAULTS="+e.kb,

@@ -22,7 +22,7 @@ Key characteristics:
 - Bubble Tea for interactive UIs
 - Test-driven development (TDD) — tests first, always
 - Dependency injection over mocking
-- 85% minimum test coverage, enforced by CI
+- 85.6% minimum test coverage, enforced by CI
 - Beautiful CLI output via the external `github.com/peiman/ckeletin-go/pkg/checkmate` package (a go.mod dependency, not a local directory)
 
 **Platform:** macOS and Linux (primary). Windows is supported for core functionality; interactive features (TUI, colored output) may have limitations.
@@ -60,15 +60,15 @@ Architecture        → validate:defaults, commands, constants, task-naming,
 Security Scanning   → check:secrets, check:sast
 Dependencies        → check:deps, check:license, check:sbom:vulns
 Tests               → test:full (unit + integration + race detection)
-Coverage floor      → ≥85% project coverage + per-package ratchets
+Coverage floor      → ≥85.6% project coverage + per-package ratchets
 Retrieval baseline  → golden-query Hit@K/MRR vs committed snapshot
 ```
 
 **Coverage gate enforced:** `task check` fails if project coverage drops below
-85%. The script excludes integration-only or demo code (`_tui.go`,
-`internal/embedding/`, `cmd/dev_progress.go`, `cmd/check.go`) — all documented
-in `.ckeletin/scripts/check-coverage-project.sh`. Future work: push embedding
-coverage up and narrow the exclusion list.
+85.6%. `task test` produces `coverage.txt` once and
+`.ckeletin/scripts/check-coverage-project.sh` grades it without another test
+run. The script excludes `_tui.go`, `/demo/`,
+`internal/check/executor.go`, and `internal/check/summary.go`.
 
 **Per-package ratchets** (enforced alongside the project floor): certain
 packages carry invariants the whole system depends on — dropping their coverage
@@ -191,7 +191,7 @@ delivered. A draft or a gap never carries it. `doctor --json` adds
 - Format issues → `task format`
 - Lint issues → Read output and fix code
 - Test failures → Debug and fix tests
-- Coverage drops → Add more tests (85% project floor + tier ratchets)
+- Coverage drops → Add more tests (85.6% project floor + tier ratchets)
 
 ## Code Organization
 
@@ -358,7 +358,7 @@ p.CheckFailure("format", "2 files need formatting", "Run: task format")
 
 | Package Type | Minimum | Target |
 |-------------|---------|--------|
-| Overall | 85% | 90%+ |
+| Overall | 85.6% | 90%+ |
 | `cmd/*` | 80% | 90%+ |
 | `.ckeletin/pkg/config` | 80% | 90%+ |
 | `.ckeletin/pkg/logger` | 80% | 90%+ |
@@ -415,7 +415,7 @@ Details: [docs/licenses.md](docs/licenses.md) and [ADR-011](.ckeletin/docs/adr/0
 |-------|-------|----------|
 | `task: command not found` | Task not installed | `bash .ckeletin/scripts/install_tools.sh` |
 | `go-licenses: package does not have module info` | Tools built with old Go | `task setup` |
-| Coverage below 85% | Missing tests | `go tool cover -html=coverage.out` to find gaps |
+| Coverage below 85.6% | Missing tests or stale profile | `task test` then inspect with `go tool cover -html=coverage.txt` |
 | License check fails | Copyleft dep added | `go get pkg@none && go mod tidy`, find MIT alternative |
 | `golangci-lint` timeout | Slow machine | `task lint` (has proper timeout) |
 | Validate commands fails | cmd file too long | Move logic to `internal/`, keep ≤30 lines |
@@ -431,7 +431,7 @@ Details: [docs/licenses.md](docs/licenses.md) and [ADR-011](.ckeletin/docs/adr/0
 2. Build failure → fix compilation, `go build ./...`
 3. Lint/format → `task format`, fix remaining manually
 4. Test failures → `task test`, fix tests or code
-5. Coverage drop → `go tool cover -html=coverage.out`, add tests
+5. Coverage drop → `go tool cover -html=coverage.txt`, add tests
 
 Each step depends on the previous. Don't fix coverage for code that fails lint.
 

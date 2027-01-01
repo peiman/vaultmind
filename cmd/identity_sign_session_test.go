@@ -285,9 +285,7 @@ func TestIdentitySignSession_MismatchOnDefaultSocketSaysDefault(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(state) })
 	t.Setenv("XDG_STATE_HOME", state)
-	prev := viper.Get(config.KeyAppIdentitysignsessionSignerSocket)
-	viper.Set(config.KeyAppIdentitysignsessionSignerSocket, "")
-	t.Cleanup(func() { viper.Set(config.KeyAppIdentitysignsessionSignerSocket, prev) })
+	setSignerSockets(t, "", "")
 	defaultSock, err := defaultSignerSocketPath()
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(defaultSock, state), "must not reach a real signer: %s", defaultSock)
@@ -305,10 +303,7 @@ func TestIdentitySignSession_MismatchOnDefaultSocketSaysDefault(t *testing.T) {
 
 func TestSessionSignerSocket_ReportsWhetherItIsTheDefault(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	prev := viper.Get(config.KeyAppIdentitysignsessionSignerSocket)
-	t.Cleanup(func() { viper.Set(config.KeyAppIdentitysignsessionSignerSocket, prev) })
-
-	viper.Set(config.KeyAppIdentitysignsessionSignerSocket, "")
+	setSignerSockets(t, "", "")
 	path, isDefault, err := sessionSignerSocket(identitySignSessionCmd)
 	require.NoError(t, err)
 	assert.True(t, isDefault)
@@ -319,4 +314,42 @@ func TestSessionSignerSocket_ReportsWhetherItIsTheDefault(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, isDefault)
 	assert.Equal(t, "/tmp/own.sock", path)
+}
+
+// An agent that configured its signer only for sending must also sign in with
+// it, and never with the default signer, which may hold another agent's key.
+func TestIdentitySignSession_UsesTheSocketConfiguredForSending(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	sessionMesh(t, pub)
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // must not reach a real signer
+	setSignerSockets(t, "", startCmdSignerWithKey(t, priv))
+
+	out, _, err := runRootCmd(t, "identity", "sign-session",
+		"--challenge", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x11}, 32)),
+		"--network-id", "vmnet1:00112233445566778899aabbccddeeff")
+	require.NoError(t, err)
+	assert.Contains(t, out.String(), base64.StdEncoding.EncodeToString(pub))
+}
+
+func TestSessionSignerSocket_OwnSettingWinsOverTheOneForSending(t *testing.T) {
+	setSignerSockets(t, "/tmp/session.sock", "/tmp/envelope.sock")
+	path, isDefault, err := sessionSignerSocket(identitySignSessionCmd)
+	require.NoError(t, err)
+	assert.False(t, isDefault)
+	assert.Equal(t, "/tmp/session.sock", path)
+}
+
+// setSignerSockets configures the sign-session and sign-envelope sockets for
+// one test.
+func setSignerSockets(t *testing.T, session, envelope string) {
+	t.Helper()
+	for key, value := range map[string]string{
+		config.KeyAppIdentitysignsessionSignerSocket:  session,
+		config.KeyAppIdentitysignenvelopeSignerSocket: envelope,
+	} {
+		prev := viper.Get(key)
+		viper.Set(key, value)
+		t.Cleanup(func() { viper.Set(key, prev) })
+	}
 }

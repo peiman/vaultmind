@@ -218,7 +218,7 @@ Configuration can be provided in multiple ways, in order of precedence:
 | `app.identitysignregistry.signer_socket` | string | `` | `VAULTMIND_APP_IDENTITYSIGNREGISTRY_SIGNER_SOCKET` | Signer socket path (default: XDG state dir) |
 | `app.identitysignsession.challenge` | string | `` | `VAULTMIND_APP_IDENTITYSIGNSESSION_CHALLENGE` | Hub challenge, standard base64 of 16 to 64 bytes |
 | `app.identitysignsession.network_id` | string | `` | `VAULTMIND_APP_IDENTITYSIGNSESSION_NETWORK_ID` | Network id the hub issued with the challenge |
-| `app.identitysignsession.signer_socket` | string | `` | `VAULTMIND_APP_IDENTITYSIGNSESSION_SIGNER_SOCKET` | Signer socket path (default: XDG state dir) |
+| `app.identitysignsession.signer_socket` | string | `` | `VAULTMIND_APP_IDENTITYSIGNSESSION_SIGNER_SOCKET` | Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir) |
 | `app.identitysigner.signer_key` | string | `` | `VAULTMIND_APP_IDENTITYSIGNER_SIGNER_KEY` | Sealed signer key path (default: XDG data dir) |
 | `app.identitysigner.signer_socket` | string | `` | `VAULTMIND_APP_IDENTITYSIGNER_SIGNER_SOCKET` | Signer socket path (default: XDG state dir) |
 | `app.identitysigner.once` | bool | `false` | `VAULTMIND_APP_IDENTITYSIGNER_ONCE` | Sign exactly one request, print its sha256 to stderr, then exit |
@@ -1008,7 +1008,7 @@ app:
     # Network id the hub issued with the challenge
     network_id: 
 
-    # Signer socket path (default: XDG state dir)
+    # Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir)
     signer_socket: 
 
   import:
@@ -2138,7 +2138,7 @@ export VAULTMIND_APP_IDENTITYSIGNSESSION_CHALLENGE=
 # Network id the hub issued with the challenge
 export VAULTMIND_APP_IDENTITYSIGNSESSION_NETWORK_ID=
 
-# Signer socket path (default: XDG state dir)
+# Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir)
 export VAULTMIND_APP_IDENTITYSIGNSESSION_SIGNER_SOCKET=
 
 # Sealed signer key path (default: XDG data dir)

@@ -33,7 +33,7 @@ func IdentitySignSessionOptions() []config.ConfigOption {
 	return []config.ConfigOption{
 		{Key: "app.identitysignsession.challenge", DefaultValue: "", Description: "Hub challenge, standard base64 of 16 to 64 bytes", Type: "string"},
 		{Key: "app.identitysignsession.network_id", DefaultValue: "", Description: "Network id the hub issued with the challenge", Type: "string"},
-		{Key: "app.identitysignsession.signer_socket", DefaultValue: "", Description: "Signer socket path (default: XDG state dir)", Type: "string"},
+		{Key: "app.identitysignsession.signer_socket", DefaultValue: "", Description: "Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir)", Type: "string"},
 	}
 }
 

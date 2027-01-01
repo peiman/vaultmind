@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- Make `vaultmind doctor` warnings actionable and collapse duplicate mesh identity causes (#503).
+- `vaultmind doctor` warns when `identity sign-envelope` and `identity sign-session` resolve to different signer sockets and suggests aligning them (#520).
+
+### Fixed
+
+- `vaultmind doctor` asks the signer the agent is configured to send with. It always asked the default signer, so it could report a key mismatch for an agent that signs correctly, or report "authenticated" for one that does not (#524).
+- `task check` and the pre-push hook run the test suite once instead of twice. The coverage gate reads the profile from that run and refuses an old or broken one. Its minimum is now 85.6%, because this profile measures 0.6 points higher than the old one. The check on new lines compares with `origin/main`, not with a local `main` that may be old (#527).
+- The hook-script tests run side by side where they do not measure time. That test group took 297 seconds on an 18-core Mac and now takes 89, with the same 558 tests (#527).
+
+## [0.10.34] - 2026-12-30
+
+An agent that set up its signer only for sending can now also sign in to read its inbox. Go 1.27.5 brings four security fixes in the standard library.
 
 ### Added
 
@@ -18,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `identity sign-session` now uses the signer socket configured for `sign-envelope` when it has none of its own. Before, an agent with only that setting could send messages but not sign in to read its inbox (#520).
 - `identity sign-session` now names the slug, project path and signer socket when the signature doesn't match the registered key, and says when the socket is only the default.
 - A `note get --no-track` test no longer fails when its two runs fall on either side of a second boundary.
 - A wake-hook doctor test no longer fails on Linux CI when the file system stamps a fresh file slightly before the test's clock reading.
@@ -27,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Make `vaultmind doctor` warnings actionable and collapse duplicate mesh identity causes (#503).
 - The BGE-M3 backend moved from hugot v0.8.6 to v0.9.0 and go-huggingface v0.4.32 to v0.4.40. The new dependency-parity check measured exact output parity: across all eight fixture notes on ORT, and the first three on the pure-Go backend, dense cosine was 1.0, dense/sparse/ColBERT maximum absolute differences were 0, and sparse token sets and ColBERT token counts were unchanged. The check is build-tagged and environment-gated, so normal test runs do not load the model. The Dependabot hold on go-huggingface is lifted.
 
 ## [0.10.33] - 2026-11-28
@@ -3349,7 +3361,8 @@ maintainer-only CI steps — both corrected in 0.1.3. Kept here for the record; 
 not install.
 
 
-[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.33...HEAD
+[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.34...HEAD
+[0.10.34]: https://github.com/peiman/vaultmind/compare/v0.10.33...v0.10.34
 [0.10.33]: https://github.com/peiman/vaultmind/compare/v0.10.32...v0.10.33
 [0.10.32]: https://github.com/peiman/vaultmind/compare/v0.10.31...v0.10.32
 [0.10.31]: https://github.com/peiman/vaultmind/compare/v0.10.30...v0.10.31

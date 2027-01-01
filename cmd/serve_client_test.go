@@ -242,7 +242,12 @@ func TestSpawnServer_RunsServeFromTheTempDir(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "ran")
 	exe := filepath.Join(dir, "fake-vaultmind")
-	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\necho \"$1 $(pwd -P)\" > "+marker+"\n"), 0o700))
+	// A link to the committed stub, not a new executable: macOS scans each new
+	// one before its first run, which passes the 5 s below on a busy machine (#191).
+	stub, err := filepath.Abs(filepath.Join("..", "internal", "hookscripts", "testdata", "stub", "stub"))
+	require.NoError(t, err)
+	require.NoError(t, os.Symlink(stub, exe))
+	require.NoError(t, os.WriteFile(exe+".body", []byte("echo \"$1 $(pwd -P)\" > "+marker+"\n"), 0o600))
 
 	spawnServer(exe)
 	require.Eventually(t, func() bool { _, err := os.Stat(marker); return err == nil }, 5*time.Second, 20*time.Millisecond)

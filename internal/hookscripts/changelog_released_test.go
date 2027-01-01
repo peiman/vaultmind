@@ -71,6 +71,7 @@ func firstDifference(tagged, current string) string {
 // main just put under the release heading). A released section never changes
 // after its tag, so any difference from the tag is such a slip.
 func TestReleasedChangelogSectionsMatchTheirTags(t *testing.T) {
+	t.Parallel()
 	changelog, err := os.ReadFile("../../CHANGELOG.md")
 	require.NoError(t, err)
 	out, err := testgit.Command(t, ".", "tag", "--list", "v*").Output()
@@ -141,6 +142,7 @@ func TestReleasedChangelogSectionsMatchTheirTags(t *testing.T) {
 // this repo's. Ownership is the module path in that tag's go.mod. A tag with
 // no go.mod is not this repo either.
 func TestTagsForModuleKeepsOnlyThisRepository(t *testing.T) {
+	t.Parallel()
 	repoGoMod := "module github.com/peiman/vaultmind\n\ngo 1.27.0\n"
 	tags := []string{"v0.11.0", "v0.12.0", "v0.13.0"}
 	goMod := func(tag string) (string, error) {

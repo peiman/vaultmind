@@ -153,8 +153,9 @@ const (
 	// fired, the session was re-invoked, and nobody armed a successor — every
 	// message since is landing in silence. This is the one check that fires on
 	// the real 2026-08-16 death.
-	WarnMeshWatcherNotRearmed = "the watcher woke but was not re-armed, so new messages may not wake this agent; restart the watcher"
-	WarnMeshWakeHookDown      = "the Claude Code wake hook reported down; fix its agent-chat connection and rerun claude-code-wake.sh"
+	WarnMeshWatcherNotRearmed       = "the watcher woke but was not re-armed, so new messages may not wake this agent; restart the watcher"
+	WarnMeshWakeHookDown            = "the Claude Code wake hook reported down; fix its agent-chat connection and rerun claude-code-wake.sh"
+	WarnMeshSignerSocketMismatchFmt = "identity sign-envelope uses signer socket %s, but identity sign-session uses signer socket %s; an agent has one key, so sending or signing in may fail; configure the same socket for both"
 )
 
 // Heartbeat states. Three distinct non-green diagnoses with three different
@@ -189,6 +190,11 @@ type MeshDoctorInput struct {
 	// Tier-1 custody (STAT-ONLY — never read).
 	KeyPath    string
 	SocketPath string
+	// SignEnvelopeSocket and SignSessionSocket are the effective sockets used by
+	// the two identity commands. They are configuration-only; doctor never dials
+	// either path for this comparison.
+	SignEnvelopeSocket string
+	SignSessionSocket  string
 
 	// Tier-2 authenticity.
 	PinnedRootPub ed25519.PublicKey // nil ⇒ UNPINNED path (never green)
@@ -300,6 +306,7 @@ func BuildMeshIdentity(ctx context.Context, in MeshDoctorInput) (*DoctorMeshIden
 	}
 
 	checkKeyCustody(mi, in.KeyPath)
+	checkSignerSocketMismatch(mi, in)
 	mi.SignerReachable = signerReachable(in.SocketPath)
 
 	// Tier 3 first (daemon reachability) so tier-2 can reuse a fetched registry.
@@ -316,6 +323,13 @@ func BuildMeshIdentity(ctx context.Context, in MeshDoctorInput) (*DoctorMeshIden
 	checkRegistryFreshness(mi, in, registryBytes, in.Now)
 
 	return mi, nil
+}
+
+func checkSignerSocketMismatch(mi *DoctorMeshIdentity, in MeshDoctorInput) {
+	if in.SignEnvelopeSocket == "" || in.SignSessionSocket == "" || in.SignEnvelopeSocket == in.SignSessionSocket {
+		return
+	}
+	mi.addWarning(fmt.Sprintf(WarnMeshSignerSocketMismatchFmt, in.SignEnvelopeSocket, in.SignSessionSocket))
 }
 
 // checkRegistryFreshness warns when the registry is past the freshness bound,

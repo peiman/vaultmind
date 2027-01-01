@@ -40,6 +40,7 @@ func InstallStub(t *testing.T, dir, name, body string) {
 // The stub passes its arguments to the body and exits with the body's code,
 // whether it is found on PATH or run by its path.
 func TestInstallStub_BehavesAsTheBodySays(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	InstallStub(t, dir, "vaultmind", "#!/bin/bash\necho \"got $1 $2\"\nexit 3\n")
 
@@ -61,6 +62,7 @@ func TestInstallStub_BehavesAsTheBodySays(t *testing.T) {
 
 // Two stubs of the same name in different dirs keep their own behaviour.
 func TestInstallStub_EachDirHasItsOwnBody(t *testing.T) {
+	t.Parallel()
 	a, b := t.TempDir(), t.TempDir()
 	InstallStub(t, a, "vaultmind", "echo a\n")
 	InstallStub(t, b, "vaultmind", "echo b\n")
@@ -78,6 +80,7 @@ func TestInstallStub_EachDirHasItsOwnBody(t *testing.T) {
 // to four minutes before its first run (#191); a hook script a test copies
 // is run as `bash script` and needs no execute bit either.
 func TestNoTestWritesAnExecutable(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*_test.go")
 	require.NoError(t, err)
 	require.NotEmpty(t, files, "no test files found — the check would pass vacuously")

@@ -207,7 +207,7 @@ const (
 	KeyAppIdentitysignregistrySignerSocket   = "app.identitysignregistry.signer_socket"   // Signer socket path (default: XDG state dir)
 	KeyAppIdentitysignsessionChallenge       = "app.identitysignsession.challenge"        // Hub challenge, standard base64 of 16 to 64 bytes
 	KeyAppIdentitysignsessionNetworkId       = "app.identitysignsession.network_id"       // Network id the hub issued with the challenge
-	KeyAppIdentitysignsessionSignerSocket    = "app.identitysignsession.signer_socket"    // Signer socket path (default: XDG state dir)
+	KeyAppIdentitysignsessionSignerSocket    = "app.identitysignsession.signer_socket"    // Signer socket path (default: the sign-envelope signer_socket, then the XDG st...
 	KeyAppIdentitysignerSignerKey            = "app.identitysigner.signer_key"            // Sealed signer key path (default: XDG data dir)
 	KeyAppIdentitysignerSignerSocket         = "app.identitysigner.signer_socket"         // Signer socket path (default: XDG state dir)
 	KeyAppIdentitysignerOnce                 = "app.identitysigner.once"                  // Sign exactly one request, print its sha256 to stderr, then exit
