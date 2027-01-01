@@ -115,6 +115,9 @@ func collapseUnresolvedAgentWarnings(mi *query.DoctorMeshIdentity) {
 func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 	keyPath, _ := defaultSignerKeyPath()
 	sockPath, _ := defaultSignerSocketPath()
+	// No default path means nothing to compare; like the two lines above, that
+	// must not stop doctor.
+	envelopeSocket, sessionSocket, _ := effectiveSignerSockets(cmd)
 
 	// Slug FIRST: the default heartbeat path is derived from it. It used to be
 	// resolved thirty lines below the heartbeat block, so the default could
@@ -141,18 +144,20 @@ func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 	// filesystem verdict about a path nobody derived.
 
 	in := query.MeshDoctorInput{
-		KeyPath:           keyPath,
-		SocketPath:        sockPath,
-		HeartbeatPath:     heartbeatPath,
-		LastwakePath:      lastwakePath,
-		LastarmPath:       lastarmPath,
-		SkipWatcherChecks: wakeHook.active,
-		WakeHookPath:      wakeHook.ownerPath,
-		WakeHookWarning:   wakeHook.warning,
-		WakeHookRunning:   wakeHook.status == "running",
-		WakeHookStatus:    wakeHook.status,
-		Now:               time.Now(),
-		Signer:            &signer.Client{SocketPath: sockPath},
+		KeyPath:            keyPath,
+		SocketPath:         sockPath,
+		SignEnvelopeSocket: envelopeSocket,
+		SignSessionSocket:  sessionSocket,
+		HeartbeatPath:      heartbeatPath,
+		LastwakePath:       lastwakePath,
+		LastarmPath:        lastarmPath,
+		SkipWatcherChecks:  wakeHook.active,
+		WakeHookPath:       wakeHook.ownerPath,
+		WakeHookWarning:    wakeHook.warning,
+		WakeHookRunning:    wakeHook.status == "running",
+		WakeHookStatus:     wakeHook.status,
+		Now:                time.Now(),
+		Signer:             &signer.Client{SocketPath: sockPath},
 	}
 
 	rootPinIn := commandPin(cmd, strings.TrimPrefix(meshRootPubkeyFlag, "--"), config.KeyAppDoctorMeshRootPubkey)

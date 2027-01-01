@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `vaultmind doctor` warns when `identity sign-envelope` and `identity sign-session` resolve to different signer sockets and suggests aligning them (#520).
+
 ## [0.10.34] - 2026-12-30
 
 An agent that set up its signer only for sending can now also sign in to read its inbox. Go 1.27.5 brings four security fixes in the standard library.
