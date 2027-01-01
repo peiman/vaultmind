@@ -15,6 +15,14 @@ if [ ! -f "$COVERAGE_FILE" ]; then
     exit 1
 fi
 
+# Without a shared commit (a shallow clone) the diff below fails, and the check
+# would skip itself with "No Go files changed".
+if git rev-parse --verify "$BASE_BRANCH" &>/dev/null && ! git merge-base "$BASE_BRANCH" HEAD &>/dev/null; then
+    echo "❌ $BASE_BRANCH and HEAD share no commit, so the changed lines are unknown"
+    echo "   Fetch more history first: git fetch --unshallow"
+    exit 1
+fi
+
 # Get list of changed .go files (excluding test files and non-production code)
 # Exclusions:
 #   _test.go      — test files don't need coverage

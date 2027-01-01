@@ -10,7 +10,7 @@
 2. **`task check` before every commit** — Non-negotiable, runs all quality checks
 3. **Commands ≤30 lines** — `cmd/*.go` files wire things together; logic goes in `internal/`
 4. **Use `config.Key*` constants** — Never hardcode config strings; run `task generate:config:key-constants` after registry changes
-5. **Never reduce test coverage** — 85% minimum overall, use `testify/assert`
+5. **Never reduce test coverage** — 85.6% minimum overall, use `testify/assert`
 6. **Check licenses after `go get`** — Run `task check:license:source` immediately
 7. **Never `--no-verify`** — Ask user permission first with justification
 8. **ALWAYS use `task` commands** — See `.claude/rules/task-commands.md` for the full translation table
@@ -88,7 +88,7 @@ After Go upgrade: `task setup` to rebuild tools. Verify with: `task --list && ta
 | Write implementation before tests | Write failing test FIRST, then implement (TDD) |
 | Commit tests and implementation separately | Atomic commits: test + implementation together |
 | Squash merge branches/PRs | Normal merge (preserve atomic commit history) |
-| Skip tests for "simple" code | Write tests (85% coverage is mandatory) |
+| Skip tests for "simple" code | Write tests (85.6% coverage is mandatory) |
 | Mock everything | Use dependency injection ([ADR-003]) |
 | Add deps without license check | `go get pkg && task check:license:source` |
 | `fmt.Println()` for logging | `log.Info()` with structured fields |

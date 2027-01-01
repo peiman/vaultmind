@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `vaultmind doctor` asks the signer the agent is configured to send with. It always asked the default signer, so it could report a key mismatch for an agent that signs correctly, or report "authenticated" for one that does not (#524).
+- `task check` and the pre-push hook run the test suite once instead of twice. The coverage gate reads the profile from that run and refuses an old or broken one. Its minimum is now 85.6%, because this profile measures 0.6 points higher than the old one. The check on new lines compares with `origin/main`, not with a local `main` that may be old (#527).
 
 ## [0.10.34] - 2026-12-30
 
