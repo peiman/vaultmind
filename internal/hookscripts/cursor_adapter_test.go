@@ -67,6 +67,7 @@ func cursorToolPayload(tool string, input map[string]any, ids map[string]any) st
 }
 
 func TestCursorAdapter_AReadBringsTheCodeMap(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 	in := cursorToolPayload("Read", map[string]any{"file_path": e.file},
@@ -78,6 +79,7 @@ func TestCursorAdapter_AReadBringsTheCodeMap(t *testing.T) {
 
 // Cursor reports an edit as "Write". The code map covers edits too.
 func TestCursorAdapter_AnEditBringsTheCodeMap(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 	in := cursorToolPayload("Write", map[string]any{"file_path": e.file, "content": "x"},
@@ -88,6 +90,7 @@ func TestCursorAdapter_AnEditBringsTheCodeMap(t *testing.T) {
 
 // A tool the script is not wired for runs nothing: the vault is not asked.
 func TestCursorAdapter_AnotherToolRunsNothing(t *testing.T) {
+	t.Parallel()
 	bin, log := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 	in := cursorToolPayload("Shell", map[string]any{"command": "ls"}, map[string]any{"session_id": "c1"})
@@ -100,6 +103,7 @@ func TestCursorAdapter_AnotherToolRunsNothing(t *testing.T) {
 // The script's once-per-session ledger keys on the session. A payload that
 // carries only Cursor's conversation_id still keys on it.
 func TestCursorAdapter_TheConversationIsTheSession(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 	read := func(conv string) string {
@@ -115,6 +119,7 @@ func TestCursorAdapter_TheConversationIsTheSession(t *testing.T) {
 // Cursor's shell tool is "Shell"; the scripts know Claude Code's "Bash". A
 // commit brings the notes about this commit, as reach does in Claude Code.
 func TestCursorAdapter_AShellCommitBringsReach(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, echoStub)
 	in := cursorToolPayload("Shell", map[string]any{"command": `git commit -m "fix(hooks): a dry run writes nothing"`},
 		map[string]any{"session_id": "c1", "workspace_roots": []string{h.projectDir}})
@@ -126,6 +131,7 @@ func TestCursorAdapter_AShellCommitBringsReach(t *testing.T) {
 // A session-start script prints plain text, which Claude Code takes as context.
 // Cursor takes it only inside the envelope.
 func TestCursorAdapter_SessionStartWrapsPlainText(t *testing.T) {
+	t.Parallel()
 	project := projectWithVault(t)
 	bin := stubVaultmind(t, "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50")
 	env := []string{"PATH=" + bin + ":" + healthHookPATH, "HOME=" + t.TempDir()}
@@ -138,6 +144,7 @@ func TestCursorAdapter_SessionStartWrapsPlainText(t *testing.T) {
 
 // Nothing to say is "{}", never empty output and never an error.
 func TestCursorAdapter_SilenceIsAnEmptyObject(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, emptyCoveringJSON, 0)
 	e := newCodeMapEnv(t, bin)
 	in := cursorToolPayload("Read", map[string]any{"file_path": e.file}, map[string]any{"session_id": "c1"})
@@ -172,6 +179,7 @@ func runAdapterAt(t *testing.T, adapter string, env []string, stdin string, args
 // The script sees Claude Code's names: Shell becomes Bash, Cursor's
 // conversation becomes the session, the workspace root becomes the cwd.
 func TestCursorAdapter_TranslatesCursorInputForTheScript(t *testing.T) {
+	t.Parallel()
 	adapter := adapterBesideStub(t)
 	in := cursorToolPayload("Shell", map[string]any{"command": "git push"},
 		map[string]any{"conversation_id": "conv-9", "workspace_roots": []string{"/proj"}})
@@ -186,6 +194,7 @@ func TestCursorAdapter_TranslatesCursorInputForTheScript(t *testing.T) {
 }
 
 func TestCursorAdapter_MalformedInputIsAnEmptyObject(t *testing.T) {
+	t.Parallel()
 	adapter := adapterBesideStub(t)
 	for _, in := range []string{"not json at all", "[1,2]", ""} {
 		out := runAdapterAt(t, adapter, []string{"PATH=/usr/bin:/bin"}, in, "echo-input.sh", "Read")
@@ -195,6 +204,7 @@ func TestCursorAdapter_MalformedInputIsAnEmptyObject(t *testing.T) {
 
 // Without python3 nothing can be translated, and a hook must still not fail.
 func TestCursorAdapter_WithoutPython3IsAnEmptyObject(t *testing.T) {
+	t.Parallel()
 	adapter := adapterBesideStub(t)
 	bin := t.TempDir()
 	for _, tool := range []string{"cat", "dirname", "head", "tail"} {
@@ -209,6 +219,7 @@ func TestCursorAdapter_WithoutPython3IsAnEmptyObject(t *testing.T) {
 
 // A script name that is not a hook script beside the adapter runs nothing.
 func TestCursorAdapter_RunsOnlyItsOwnScripts(t *testing.T) {
+	t.Parallel()
 	e := newCodeMapEnv(t, t.TempDir())
 	for _, name := range []string{"../../../bin/sh", "missing.sh", ""} {
 		out := runCursorAdapter(t, e.env, `{"hook_event_name":"sessionStart"}`, name)

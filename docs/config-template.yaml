@@ -627,7 +627,7 @@ app:
     # Network id the hub issued with the challenge
     network_id: 
 
-    # Signer socket path (default: XDG state dir)
+    # Signer socket path (default: the sign-envelope signer_socket, then the XDG state dir)
     signer_socket: 
 
   import:

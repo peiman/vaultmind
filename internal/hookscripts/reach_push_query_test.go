@@ -61,6 +61,7 @@ func pushReach(t *testing.T, cmd, cwd string) string {
 }
 
 func TestReachPush_AsksAboutTheCommitsBeingPushed(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "feat: already pushed", "fix(cli): the second thing", "feat: the third thing")
 	out := pushReach(t, "git push", repo)
 	assert.Contains(t, out, "the second thing")
@@ -71,6 +72,7 @@ func TestReachPush_AsksAboutTheCommitsBeingPushed(t *testing.T) {
 }
 
 func TestReachPush_AtMostTheThreeNewestSubjects(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "base", "one", "two", "three", "four", "five")
 	out := pushReach(t, "git push -u origin feature", repo)
 	assert.Contains(t, out, "five")
@@ -80,6 +82,7 @@ func TestReachPush_AtMostTheThreeNewestSubjects(t *testing.T) {
 
 // The repository is where the push runs: after a cd, or at git -C.
 func TestReachPush_FollowsCdAndGitC(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "base", "pushed from elsewhere")
 	elsewhere := t.TempDir()
 	assert.Contains(t, pushReach(t, "cd "+repo+" && git push", elsewhere), "pushed from elsewhere")
@@ -88,23 +91,27 @@ func TestReachPush_FollowsCdAndGitC(t *testing.T) {
 
 // Nothing new to push (a tag, or already pushed): the last commit stands in.
 func TestReachPush_WithNothingNewAsksAboutTheLastCommit(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "release 0.9.18")
 	assert.Contains(t, pushReach(t, "git push origin v0.9.18", repo), "release 0.9.18")
 }
 
 // Outside a repository there are no subjects: the fixed sentence remains.
 func TestReachPush_OutsideARepositoryKeepsTheFixedQuery(t *testing.T) {
+	t.Parallel()
 	assert.Contains(t, pushReach(t, "git push", t.TempDir()), fixedPushQuery)
 }
 
 // A merge keeps the fixed sentence: its subject is on GitHub, and the hook
 // makes no network call.
 func TestReachPush_AMergeKeepsTheFixedQuery(t *testing.T) {
+	t.Parallel()
 	assert.Contains(t, pushReach(t, "gh pr merge 204 --merge", t.TempDir()), fixedPushQuery)
 }
 
 // Only a real push fires. The words inside an echo or a grep used to.
 func TestReachPush_MentioningGitPushIsNotAPush(t *testing.T) {
+	t.Parallel()
 	assert.Empty(t, pushReach(t, `echo "then git push"`, t.TempDir()))
 	assert.Empty(t, pushReach(t, `grep -rn "git push" docs/`, t.TempDir()))
 }
@@ -113,6 +120,7 @@ func TestReachPush_MentioningGitPushIsNotAPush(t *testing.T) {
 // says nothing about the work. The fallback skips merges too (a real merge:
 // two parents, as GitHub makes them).
 func TestReachPush_TheFallbackSkipsAMergeCommit(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "base")
 	git := func(args ...string) {
 		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "commit.gpgsign=false"}, args...)...)
@@ -135,6 +143,7 @@ func TestReachPush_TheFallbackSkipsAMergeCommit(t *testing.T) {
 // nice and friends, and git's own --git-dir / --work-tree, which locate the
 // repository as -C does.
 func TestReachPush_SeesThroughWrappersAndGitDirFlags(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t, "base", "wrapped push")
 	elsewhere := t.TempDir()
 	for _, cmd := range []string{

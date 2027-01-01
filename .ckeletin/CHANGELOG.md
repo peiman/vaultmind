@@ -7,6 +7,10 @@ Only framework changes are tracked here — project-level changes belong in the 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The project coverage gate no longer runs the test suite twice.** It grades the profile from `task test` in one awk pass, keeps the maximum hit count for duplicate blocks, refuses stale or invalid profiles, and keeps the measured 85.6% floor.
+
 ## [0.2.18] - 2026-11-23
 
 ### Fixed

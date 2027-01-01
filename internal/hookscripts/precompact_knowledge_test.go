@@ -16,6 +16,7 @@ import (
 // running a fresh knowledge-profile install as a stranger: it got the whole
 // persona speech and a journal/ written into its docs vault, and no code step.
 func TestPrecompact_AKnowledgeProjectIsAskedOnlyAboutTheCode(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	kb := filepath.Join(project, "docs-kb")
 	require.NoError(t, os.MkdirAll(filepath.Join(kb, "arcs"), 0o750), "init's scaffold has arcs/; the profile still decides")
@@ -39,6 +40,7 @@ func TestPrecompact_AKnowledgeProjectIsAskedOnlyAboutTheCode(t *testing.T) {
 
 // The full profile — this project's own — keeps the desk and identity steps.
 func TestPrecompact_TheFullProfileKeepsTheDesk(t *testing.T) {
+	t.Parallel()
 	e := newPrecompactEnv(t, true)
 	msg := precompactMessage(t, e.env)
 	assert.Contains(t, msg, "desk entry")

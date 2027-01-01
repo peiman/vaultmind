@@ -37,6 +37,7 @@ func stubVaultmindWithTree(t *testing.T, treeLines, treeCode int) (bin, log stri
 }
 
 func TestHealthMap_ShowsTheVaultMapAtSessionStart(t *testing.T) {
+	t.Parallel()
 	bin, log := stubVaultmindWithTree(t, 4, 0)
 	project := projectWithVault(t)
 
@@ -52,6 +53,7 @@ func TestHealthMap_ShowsTheVaultMapAtSessionStart(t *testing.T) {
 }
 
 func TestHealthMap_ALongMapIsCappedAndSaysHowToSeeTheRest(t *testing.T) {
+	t.Parallel()
 	bin, _ := stubVaultmindWithTree(t, 200, 0)
 
 	out, _ := runHealthHook(t, projectWithVault(t), bin)
@@ -66,6 +68,7 @@ func TestHealthMap_ALongMapIsCappedAndSaysHowToSeeTheRest(t *testing.T) {
 // string ("1" <= "lots"), so the cap was silently ignored and a flat vault
 // flooded the session start.
 func TestHealthMap_ANonNumericCapFallsBackToTheDefault(t *testing.T) {
+	t.Parallel()
 	bin, _ := stubVaultmindWithTree(t, 200, 0)
 
 	out, _ := runHealthHook(t, projectWithVault(t), bin, "VAULTMIND_MAP_MAX_LINES=lots")
@@ -76,6 +79,7 @@ func TestHealthMap_ANonNumericCapFallsBackToTheDefault(t *testing.T) {
 }
 
 func TestHealthMap_AnOlderBinaryWithoutTreeSkipsTheMap(t *testing.T) {
+	t.Parallel()
 	bin, _ := stubVaultmindWithTree(t, 4, 1)
 
 	out, _ := runHealthHook(t, projectWithVault(t), bin)
@@ -86,6 +90,7 @@ func TestHealthMap_AnOlderBinaryWithoutTreeSkipsTheMap(t *testing.T) {
 }
 
 func TestHealthMap_MapsEveryConfiguredVault(t *testing.T) {
+	t.Parallel()
 	bin, log := stubVaultmindWithTree(t, 4, 0)
 	project := projectWithVault(t)
 	vaults := filepath.Join(project, "vaultmind-vault") + "," + filepath.Join(project, "docs-kb")

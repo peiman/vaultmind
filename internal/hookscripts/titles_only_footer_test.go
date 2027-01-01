@@ -11,6 +11,7 @@ import (
 // A ranked title list must not be described as note text (#409). Exercise
 // both hooks under stock bash, including the read command's vault selection.
 func TestRecallHooks_FooterMatchesDeliveredContent(t *testing.T) {
+	t.Parallel()
 	const titles = "Search: retries\n  0.42  x   Retry policy\n  0.31  y   Retry limits\n  0.20  z   Retry timing\nContext from: x — 3 notes, 0 delivered\n"
 	cases := []struct {
 		name       string

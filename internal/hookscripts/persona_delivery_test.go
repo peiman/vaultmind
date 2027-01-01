@@ -55,6 +55,7 @@ func lastSidecar(t *testing.T, env []string) map[string]any {
 }
 
 func TestPersonaHook_ServedOutputStaysUnderTheDeliveryCap(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, sizedStub(1200))
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")
 
@@ -70,6 +71,7 @@ func TestPersonaHook_ServedOutputStaysUnderTheDeliveryCap(t *testing.T) {
 }
 
 func TestPersonaHook_HugeIdentityStillFitsAndPointsToTheRest(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, sizedStub(12000))
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")
 
@@ -82,6 +84,7 @@ func TestPersonaHook_HugeIdentityStillFitsAndPointsToTheRest(t *testing.T) {
 }
 
 func TestPersonaHook_FailedLoadSaysSoOnStdout(t *testing.T) {
+	t.Parallel()
 	stub := "#!/bin/bash\n" +
 		"if [ \"$1\" = ask ]; then echo 'Error: opening index: database is locked (5)' >&2; exit 1; fi\n" +
 		"exit 0\n"
@@ -133,6 +136,7 @@ func copyArcsScript(t *testing.T, project string) {
 // A load-arcs.sh nobody wired must not make the arcs vanish: the persona hook
 // then delivers them itself (the worst case is twice, never not at all).
 func TestPersonaHook_KeepsTheArcsWhenTheArcsHookIsNotWired(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	copyArcsScript(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")
@@ -162,6 +166,7 @@ func runSessionStartScriptFrom(t *testing.T, project string, env []string, scrip
 }
 
 func TestArcsHook_DeliversTheWholeArcLayerUnderTheCap(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")
@@ -174,6 +179,7 @@ func TestArcsHook_DeliversTheWholeArcLayerUnderTheCap(t *testing.T) {
 }
 
 func TestPersonaHook_LeavesTheArcsToTheArcsHookWhenItIsInstalled(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")
@@ -192,6 +198,7 @@ func TestPersonaHook_LeavesTheArcsToTheArcsHookWhenItIsInstalled(t *testing.T) {
 // in two keepers). After startup the persona hook leaves the arcs to that hook
 // only once it has seen the hook run in this same harness process.
 func TestPersonaHook_CompactInAHarnessThatNeverRanTheArcsHookKeepsTheArcs(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served", oldHarness)
@@ -204,6 +211,7 @@ func TestPersonaHook_CompactInAHarnessThatNeverRanTheArcsHookKeepsTheArcs(t *tes
 }
 
 func TestPersonaHook_CompactAfterTheArcsHookRanLeavesTheArcsToIt(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served", oldHarness)
@@ -219,6 +227,7 @@ func TestPersonaHook_CompactAfterTheArcsHookRanLeavesTheArcsToIt(t *testing.T) {
 // That run must not count as the harness running the hook, or every later
 // compact in the session drops the arcs again.
 func TestPersonaHook_AHandRunOfTheArcsHookDoesNotCountAsTheHarness(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served", oldHarness)
@@ -243,6 +252,7 @@ const oldHarness = "VAULTMIND_HARNESS_FRESH_SECS=0"
 // left out for room. A harness that only just started read the files, so the
 // files are trusted, as at startup.
 func TestPersonaHook_ResumeInAFreshHarnessLeavesTheArcsToTheArcsHook(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served", "VAULTMIND_HARNESS_FRESH_SECS=3600")
@@ -254,6 +264,7 @@ func TestPersonaHook_ResumeInAFreshHarnessLeavesTheArcsToTheArcsHook(t *testing.
 }
 
 func TestArcsHook_ExploreArmDeliversNothing(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=explore")
@@ -264,6 +275,7 @@ func TestArcsHook_ExploreArmDeliversNothing(t *testing.T) {
 }
 
 func TestArcsHook_KeepsItsOwnSidecarRecord(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, arcLayerStub)
 	installArcsHook(t, project)
 	env = append(env, "VAULTMIND_PERSONA_MODE=served")

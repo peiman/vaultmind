@@ -17,6 +17,7 @@ import (
 // is, and ask now prints whole bodies, so without it the injection would grow
 // to the whole budget.
 func TestAutoRAGGuard_AsksForExcerpts(t *testing.T) {
+	t.Parallel()
 	logPath := filepath.Join(t.TempDir(), "argv.log")
 	h := newHookEnv(t, argvRecordingStub(logPath))
 	require.NoError(t, os.MkdirAll(filepath.Join(h.projectDir, "vaultmind-identity", ".vaultmind"), 0o750))

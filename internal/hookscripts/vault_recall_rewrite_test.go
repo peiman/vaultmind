@@ -53,23 +53,27 @@ func askQueryReceived(t *testing.T, prompt string) string {
 }
 
 func TestRecallHook_StripsRetrievalMetaPhrasesBeforeAsking(t *testing.T) {
+	t.Parallel()
 	got := askQueryReceived(t, "can you find our notes about spreading activation")
 	require.Equal(t, "spreading activation", got,
 		"retrieval-meta phrases must be stripped — this exact case moved the target from rank 3 to rank 1 in the probe")
 }
 
 func TestRecallHook_KeepsInterrogativeFramesIntact(t *testing.T) {
+	t.Parallel()
 	prompt := "why is the doctor command so slow"
 	require.Equal(t, prompt, askQueryReceived(t, prompt),
 		"frames are signal-bearing prose: the frame-stripping variant caused the probe's only rank regressions")
 }
 
 func TestRecallHook_DeclarativeQueryPassesThroughByteIdentical(t *testing.T) {
+	t.Parallel()
 	prompt := "noise floor z-score delivery decisions"
 	require.Equal(t, prompt, askQueryReceived(t, prompt))
 }
 
 func TestRecallHook_FallsBackToRawPromptWhenStrippingLeavesTooLittle(t *testing.T) {
+	t.Parallel()
 	prompt := "please look up sourdough"
 	require.Equal(t, prompt, askQueryReceived(t, prompt),
 		"a rewrite that empties the query must never replace it — fewer than 2 words left means use the raw prompt")

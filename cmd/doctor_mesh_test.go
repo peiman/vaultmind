@@ -303,6 +303,7 @@ func TestMeshWarningFixCoversAllWarningShapes(t *testing.T) {
 		query.WarnMeshKeyMismatch, query.WarnMeshRegistryNotSigned, query.WarnMeshHeartbeatStale,
 		query.WarnMeshRegistryAging, query.WarnMeshSelfConsistencyFailed, query.WarnMeshUnverifiable,
 		query.WarnMeshWatcherNotRearmed, query.WarnMeshWakeHookDown,
+		fmt.Sprintf(query.WarnMeshSignerSocketMismatchFmt, "/send.sock", "/session.sock"),
 		fmt.Sprintf(query.WarnMeshRegistryDueSoonFmt, "r", 1, 2),
 		fmt.Sprintf(query.WarnMeshRegistryStaleFmt, "r", 1),
 		fmt.Sprintf(query.WarnMeshRegistryWindowFmt, "r", 1),

@@ -14,7 +14,7 @@ If tools fail to install: `bash .ckeletin/scripts/install_tools.sh`
 ```
 task --list    # Should show all tasks
 go build ./... # Should compile cleanly
-task test      # Should pass with ≥85% coverage
+task test      # Should pass with ≥85.6% coverage
 ```
 
 If any fail, run `task setup` to rebuild tools, then retry.

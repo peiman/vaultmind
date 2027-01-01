@@ -419,7 +419,7 @@ Add test cases covering the new option.
 
 | Package Type | Minimum Coverage | Target Coverage |
 |-------------|------------------|-----------------|
-| Overall | 85% | 90%+ |
+| Overall | 85.6% | 90%+ |
 | `cmd/*` | 80% | 90%+ |
 | `internal/config` | 80% | 90%+ |
 | `internal/logger` | 80% | 90%+ |

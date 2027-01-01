@@ -54,10 +54,12 @@ func wrapBareEnvelope(tag, attrs, body string) string {
 }
 
 func TestRecallHook_BareHandbackFixtureSkipped(t *testing.T) {
+	t.Parallel()
 	assertCrossSessionSkipped(t, bareHandbackFixture(t))
 }
 
 func TestRecallHook_BareHandbackOpaqueSkipped(t *testing.T) {
+	t.Parallel()
 	body := bareHandbackBody(t)
 	// "<", "<=", a backtick after "<", a quoted harness tag, and an
 	// unclosed tag. Each is text. None of them is structure.
@@ -78,6 +80,7 @@ func TestRecallHook_BareHandbackOpaqueSkipped(t *testing.T) {
 }
 
 func TestRecallHook_BareHandbackNeverSkipped(t *testing.T) {
+	t.Parallel()
 	fixture := bareHandbackFixture(t)
 	question := crossSessionQuestion
 	cases := map[string]struct{ prompt, needle string }{

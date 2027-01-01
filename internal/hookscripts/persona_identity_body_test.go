@@ -59,6 +59,7 @@ func runIdentityCase(t *testing.T, mode string) (string, map[string]any) {
 }
 
 func TestPersonaHook_WeakIdentityAlwaysDeliversBodyAndDropsPack(t *testing.T) {
+	t.Parallel()
 	out, rec := runIdentityCase(t, "weak")
 
 	assert.Contains(t, out, "WHO-I-AM-BODY-TEXT")
@@ -68,6 +69,7 @@ func TestPersonaHook_WeakIdentityAlwaysDeliversBodyAndDropsPack(t *testing.T) {
 }
 
 func TestPersonaHook_StrongIdentityDeliversBodyAndPack(t *testing.T) {
+	t.Parallel()
 	out, rec := runIdentityCase(t, "strong")
 
 	assert.Contains(t, out, "WHO-I-AM-BODY-TEXT")
@@ -77,6 +79,7 @@ func TestPersonaHook_StrongIdentityDeliversBodyAndPack(t *testing.T) {
 }
 
 func TestPersonaHook_IdentityBodyWinsWhenBodyAndPackExceedCap(t *testing.T) {
+	t.Parallel()
 	out, rec := runIdentityCase(t, "size")
 
 	assert.Contains(t, out, "WHO-I-AM-BODY-TEXT")
@@ -90,6 +93,7 @@ func TestPersonaHook_IdentityBodyWinsWhenBodyAndPackExceedCap(t *testing.T) {
 // "10 delivered" must not read as "0 delivered": a pack that delivered ten or
 // more items is kept, like any other pack that delivered something.
 func TestPersonaHook_PackWithTenDeliveredIsKept(t *testing.T) {
+	t.Parallel()
 	out, rec := runIdentityCase(t, "ten")
 
 	assert.Contains(t, out, "WHO-I-AM-BODY-TEXT")
@@ -100,6 +104,7 @@ func TestPersonaHook_PackWithTenDeliveredIsKept(t *testing.T) {
 // The anchor is read by type, not by rank: a reranking that puts an arc first
 // must not deliver that arc as the identity (dabir's anchor id also differs).
 func TestPersonaHook_ReadsTheIdentityTypedAnchorNotRankOne(t *testing.T) {
+	t.Parallel()
 	out, _ := runIdentityCase(t, "strong")
 
 	assert.Contains(t, out, "WHO-I-AM-BODY-TEXT")
@@ -108,6 +113,7 @@ func TestPersonaHook_ReadsTheIdentityTypedAnchorNotRankOne(t *testing.T) {
 
 // With no note of type identity, the hook falls back to the top hit and says so.
 func TestPersonaHook_NoIdentityTypedNoteFallsBackAndSaysSo(t *testing.T) {
+	t.Parallel()
 	out, _ := runIdentityCase(t, "noanchor")
 
 	assert.Contains(t, out, "ARC-AT-RANK-ONE-TEXT")
