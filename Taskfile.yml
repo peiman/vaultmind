@@ -126,21 +126,18 @@ tasks:
       # inherited by every test subprocess below (issue #17).
       #
       # We pass --category=... to skip the binary's `tests` category. The
-      # binary's check would otherwise run `go test -short -cover ./...`,
-      # then `task ckeletin:test:coverage:project` would run the full
-      # gotestsum+coverpkg suite via `deps: [test]`. That's the same suite
-      # twice (~115s + ~140s = the bulk of the original 6m+ runtime).
-      # Coverage:project does the authoritative test pass; the binary stays
-      # for the non-test categories.
+      # full suite runs once, inside ckeletin:check: it ends with
+      # test:coverage:project, which runs every test and grades coverage.txt.
+      # Do not call that task again here; it repeated every test (#527).
       - cmd: |
           export XDG_DATA_HOME=$(mktemp -d -t vm-test.XXXXXX)
           export XDG_STATE_HOME="$XDG_DATA_HOME/state"  # #176: state isolated too
           trap 'rm -rf "$XDG_DATA_HOME"' EXIT
           task ckeletin:check -- --category=environment,quality,architecture,security,dependencies \
-            && task ckeletin:test:coverage:project \
             && task test:baseline \
             && task check:validate-test \
             && task check:test-staged \
+            && task check:coverage-gate \
             && task check:docs-drift
 
   test:baseline:
@@ -217,6 +214,11 @@ tasks:
     desc: Test the pre-commit test selection against the repository's own layout
     cmds:
       - bash .claude/scripts/test-test-staged.sh
+
+  check:coverage-gate:
+    desc: Test the coverage checks against small made-up profiles
+    cmds:
+      - bash .claude/scripts/test-coverage-gate.sh
 
   check:cross-build:
     desc: Build every release OS so a platform-only symbol fails on the PR
@@ -434,6 +436,12 @@ tasks:
           export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d -t vm-test-coverage.XXXXXX)}"
           export XDG_STATE_HOME="$XDG_DATA_HOME/state"  # #176: state isolated too
           trap '[ -n "$XDG_DATA_HOME" ] && [ -d "$XDG_DATA_HOME" ] && rm -rf "$XDG_DATA_HOME"' EXIT
+          # The patch check compares with a branch, "main" by default. Local main
+          # is often old in a worktree: on 2027-01-01 it was 115 commits behind, so
+          # the check graded 1,591 lines instead of 3 (#527, ckeletin-go#329).
+          if [ -z "$BASE_BRANCH" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+            export BASE_BRANCH=origin/main
+          fi
           task ckeletin:test:coverage
 
   test:unit:

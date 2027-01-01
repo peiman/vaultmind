@@ -47,7 +47,7 @@ GitHub Actions runs `task check` on each commit or PR. The CI pipeline includes:
 - Code quality (golangci-lint, vet, gofmt)
 - Architecture validation (go-arch-lint)
 - Security scanning (semgrep, gitleaks, govulncheck)
-- Test coverage enforcement (≥85%)
+- Test coverage enforcement (≥85.6%)
 - License compliance (dual-tool)
 
 ## Creating Releases
