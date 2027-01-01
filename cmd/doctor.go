@@ -658,6 +658,9 @@ func meshWarningFix(warn string) string {
 		return "no action needed"
 	}
 	switch {
+	case strings.HasPrefix(warn, "identity sign-envelope uses signer socket ") &&
+		strings.Contains(warn, ", but identity sign-session uses signer socket "):
+		return "set app.identitysignsession.signer_socket and app.identitysignenvelope.signer_socket to the same socket, or remove the sign-session one"
 	case warn == query.WarnMeshKeyMismatch:
 		return "start the signer that holds the registered key"
 	case warn == query.WarnMeshRegistryNotSigned:

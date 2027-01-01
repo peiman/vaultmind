@@ -128,7 +128,10 @@ var globalOwners = map[string][]string{
 	"retrieval.go": {"app.retrieval"},
 	// An agent has one key: sign-session falls back to the signer configured
 	// for sign-envelope (#520). This one key only, not the whole namespace.
-	"agent_signer_socket_helpers.go": {"app.identitysignenvelope.signer_socket"},
+	"agent_signer_socket_helpers.go": {
+		"app.identitysignenvelope.signer_socket",
+		"app.identitysignsession.signer_socket",
+	},
 }
 
 // ownedPrefixes resolves which namespaces a command file may read from.

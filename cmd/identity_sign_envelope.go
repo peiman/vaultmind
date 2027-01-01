@@ -22,13 +22,9 @@ func init() {
 }
 
 func runIdentitySignEnvelope(cmd *cobra.Command, _ []string) error {
-	sockPath := getConfigValueWithFlags[string](cmd, "signer-socket", config.KeyAppIdentitysignenvelopeSignerSocket)
-	if sockPath == "" {
-		p, err := defaultSignerSocketPath()
-		if err != nil {
-			return fmt.Errorf("resolving signer socket path: %w", err)
-		}
-		sockPath = p
+	sockPath, err := envelopeSignerSocket(cmd)
+	if err != nil {
+		return fmt.Errorf("resolving signer socket path: %w", err)
 	}
 	fromPubKey := getConfigValueWithFlags[string](cmd, "from-pubkey", config.KeyAppIdentitysignenvelopeFromPubkey)
 	envelopeJSON, err := readEnvelopeJSON(cmd)
