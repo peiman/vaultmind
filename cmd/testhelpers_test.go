@@ -60,6 +60,11 @@ func isolateMeshEnv(t *testing.T) {
 	// resurface a slug-driven signal.
 	t.Setenv("AGENT_CHAT_REGISTRY", "")
 	t.Setenv("AGENT_CHAT_PROJECT_PATH", t.TempDir())
+	// These win over a config file a test writes, so a value left in the shell
+	// would make the test dial a real signer or read the real config.
+	t.Setenv("VAULTMIND_APP_IDENTITYSIGNENVELOPE_SIGNER_SOCKET", "")
+	t.Setenv("VAULTMIND_APP_IDENTITYSIGNSESSION_SIGNER_SOCKET", "")
+	t.Setenv("VAULTMIND_CONFIG_PATH_MODE", "")
 }
 
 // buildIndexedTestVault creates a tempdir vault with a minimal config and
