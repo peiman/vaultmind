@@ -114,9 +114,8 @@ func collapseUnresolvedAgentWarnings(mi *query.DoctorMeshIdentity) {
 // or the daemon is reachable). When no signal exists, the section is skipped.
 func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 	keyPath, _ := defaultSignerKeyPath()
-	sockPath, _ := defaultSignerSocketPath()
-	// No default path means nothing to compare; like the two lines above, that
-	// must not stop doctor.
+	// The signer to ask is the one this agent sends with, which is not always
+	// the default one (#524). No path at all must not stop doctor.
 	envelopeSocket, sessionSocket, _ := effectiveSignerSockets(cmd)
 
 	// Slug FIRST: the default heartbeat path is derived from it. It used to be
@@ -145,7 +144,7 @@ func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 
 	in := query.MeshDoctorInput{
 		KeyPath:            keyPath,
-		SocketPath:         sockPath,
+		SocketPath:         envelopeSocket,
 		SignEnvelopeSocket: envelopeSocket,
 		SignSessionSocket:  sessionSocket,
 		HeartbeatPath:      heartbeatPath,
@@ -157,7 +156,7 @@ func resolveMeshInput(cmd *cobra.Command) (query.MeshDoctorInput, bool, error) {
 		WakeHookRunning:    wakeHook.status == "running",
 		WakeHookStatus:     wakeHook.status,
 		Now:                time.Now(),
-		Signer:             &signer.Client{SocketPath: sockPath},
+		Signer:             &signer.Client{SocketPath: envelopeSocket},
 	}
 
 	rootPinIn := commandPin(cmd, strings.TrimPrefix(meshRootPubkeyFlag, "--"), config.KeyAppDoctorMeshRootPubkey)
