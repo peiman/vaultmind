@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.35] - 2027-01-01
+
+`vaultmind doctor` now checks the signer your agent is configured to send with, and warns when sending and signing in would use different signers.
+
 ### Added
 
 - `vaultmind doctor` warns when `identity sign-envelope` and `identity sign-session` resolve to different signer sockets and suggests aligning them (#520).
@@ -16,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `vaultmind doctor` asks the signer the agent is configured to send with. It always asked the default signer, so it could report a key mismatch for an agent that signs correctly, or report "authenticated" for one that does not (#524).
 - `task check` and the pre-push hook run the test suite once instead of twice. The coverage gate reads the profile from that run and refuses an old or broken one. Its minimum is now 85.6%, because this profile measures 0.6 points higher than the old one. The check on new lines compares with `origin/main`, not with a local `main` that may be old (#527).
 - The hook-script tests run side by side where they do not measure time. That test group took 297 seconds on an 18-core Mac and now takes 89, with the same 558 tests (#527).
+
+### Changed
+
+- Updated html-to-markdown to 2.5.3 and cast to 1.11.0. Converted pages and the way settings are read stay the same.
 
 ## [0.10.34] - 2026-12-30
 
@@ -3361,7 +3369,8 @@ maintainer-only CI steps — both corrected in 0.1.3. Kept here for the record; 
 not install.
 
 
-[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.34...HEAD
+[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.35...HEAD
+[0.10.35]: https://github.com/peiman/vaultmind/compare/v0.10.34...v0.10.35
 [0.10.34]: https://github.com/peiman/vaultmind/compare/v0.10.33...v0.10.34
 [0.10.33]: https://github.com/peiman/vaultmind/compare/v0.10.32...v0.10.33
 [0.10.32]: https://github.com/peiman/vaultmind/compare/v0.10.31...v0.10.32
