@@ -434,6 +434,12 @@ tasks:
           export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d -t vm-test-coverage.XXXXXX)}"
           export XDG_STATE_HOME="$XDG_DATA_HOME/state"  # #176: state isolated too
           trap '[ -n "$XDG_DATA_HOME" ] && [ -d "$XDG_DATA_HOME" ] && rm -rf "$XDG_DATA_HOME"' EXIT
+          # The patch check compares with a branch, "main" by default. Local main
+          # is often old in a worktree: on 2027-01-01 it was 115 commits behind, so
+          # the check graded 1,591 lines instead of 3 (#527, ckeletin-go#329).
+          if [ -z "$BASE_BRANCH" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+            export BASE_BRANCH=origin/main
+          fi
           task ckeletin:test:coverage
 
   test:unit:
