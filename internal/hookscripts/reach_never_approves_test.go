@@ -16,6 +16,7 @@ import (
 // fired on. With no decision the context still reaches the model and the
 // normal permission flow applies.
 func TestReachHook_NeverMakesAPermissionDecision(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	arc := filepath.Join(h.projectDir, "vaultmind-identity", "arcs", "a.md")
 

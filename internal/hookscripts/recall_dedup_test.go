@@ -14,6 +14,7 @@ import (
 // note it already delivered comes back as its title. The ledger is shared
 // with the reach hook, so the two don't repeat each other either.
 func TestRecall_AsksWithADedupWindow(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	stdin, err := json.Marshal(map[string]string{
 		"prompt":     "what do I know about spreading activation in memory systems",
@@ -27,6 +28,7 @@ func TestRecall_AsksWithADedupWindow(t *testing.T) {
 
 // The window can be changed, like reach's.
 func TestRecall_DedupWindowCanBeChanged(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	stdin, err := json.Marshal(map[string]string{
 		"prompt":     "what do I know about spreading activation in memory systems",

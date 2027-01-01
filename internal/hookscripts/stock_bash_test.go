@@ -20,6 +20,7 @@ import (
 const stockMacBash = "/bin/bash"
 
 func TestEveryHookParsesUnderStockMacBash(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(stockMacBash); err != nil {
 		t.Skip("no /bin/bash on this machine")
 	}

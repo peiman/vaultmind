@@ -81,6 +81,7 @@ const personaReciteStub = "#!/bin/bash\n" +
 
 // #47: the arc layer must arrive, as bodies, every session.
 func TestPersonaHook_InjectsTheWholeArcLayer(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaReciteStub)
 
 	out := runPersonaHook(t, project, env)
@@ -97,6 +98,7 @@ func TestPersonaHook_InjectsTheWholeArcLayer(t *testing.T) {
 // identity. A bootstrap that loses everything because one query broke would be
 // a worse failure than the one being fixed.
 func TestPersonaHook_ArcFailureDoesNotCostTheIdentityBlock(t *testing.T) {
+	t.Parallel()
 	stub := "#!/bin/bash\n" +
 		"if [ \"$1\" = \"arc\" ]; then exit 3; fi\n" +
 		"if [ \"$1\" = ask ]; then echo '  0.42  identity-who-i-am   Who I Am'; fi\n" +
@@ -114,6 +116,7 @@ func TestPersonaHook_ArcFailureDoesNotCostTheIdentityBlock(t *testing.T) {
 // only VaultMind's own repo has, and the persona did not load. An ordinary Go
 // project must use the installed binary.
 func TestPersonaHook_AnOrdinaryGoProjectUsesTheInstalledBinary(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaReciteStub)
 	for _, d := range []string{"internal", "cmd"} {
 		require.NoError(t, os.MkdirAll(filepath.Join(project, d), 0o750))

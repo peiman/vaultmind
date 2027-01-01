@@ -72,6 +72,7 @@ func codeMapPayload(tool, file, session string) string {
 }
 
 func TestCodeMap_ReadingCoveredCodeBringsItsNotes(t *testing.T) {
+	t.Parallel()
 	bin, log := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 
@@ -91,6 +92,7 @@ func TestCodeMap_ReadingCoveredCodeBringsItsNotes(t *testing.T) {
 }
 
 func TestCodeMap_TheSameFileIsMappedOncePerSession(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, coveringJSON("kb"), 0)
 	e := newCodeMapEnv(t, bin)
 
@@ -104,6 +106,7 @@ func TestCodeMap_TheSameFileIsMappedOncePerSession(t *testing.T) {
 }
 
 func TestCodeMap_UncoveredCodeIsSilent(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, emptyCoveringJSON, 0)
 	e := newCodeMapEnv(t, bin)
 
@@ -112,6 +115,7 @@ func TestCodeMap_UncoveredCodeIsSilent(t *testing.T) {
 }
 
 func TestCodeMap_AVaultNoteIsNotCode(t *testing.T) {
+	t.Parallel()
 	bin, log := codeMapStub(t, emptyCoveringJSON, 0)
 	e := newCodeMapEnv(t, bin)
 	note := filepath.Join(e.vault, "decisions", "a.md")
@@ -123,6 +127,7 @@ func TestCodeMap_AVaultNoteIsNotCode(t *testing.T) {
 }
 
 func TestCodeMap_AnOlderBinaryIsSilent(t *testing.T) {
+	t.Parallel()
 	bin, _ := codeMapStub(t, "Error: unknown flag: --for", 1)
 	e := newCodeMapEnv(t, bin)
 
@@ -131,6 +136,7 @@ func TestCodeMap_AnOlderBinaryIsSilent(t *testing.T) {
 }
 
 func TestCodeMap_AsksEveryConfiguredVault(t *testing.T) {
+	t.Parallel()
 	bin, log := codeMapStub(t, emptyCoveringJSON, 0)
 	e := newCodeMapEnv(t, bin)
 	vaults := e.vault + "," + filepath.Join(e.project, "desk")
@@ -145,6 +151,7 @@ func TestCodeMap_AsksEveryConfiguredVault(t *testing.T) {
 // When the file changed after a note about it was committed, the map says so
 // under that note, in the words `tree` chose — the hook adds none of its own.
 func TestCodeMap_ShowsWhenTheCodeChangedAfterANote(t *testing.T) {
+	t.Parallel()
 	summary := `code changed since this note: 2 commits, latest 2026-09-20 "fix: a" — check it still holds`
 	stale := fmt.Sprintf(`{"status":"ok","result":{"for":"repo:internal/a.go","vaults":[{"vault":"kb","total":1,`+
 		`"root":{"path":"","total":1,"dirs":[{"path":"decisions","total":1,"notes":[`+
@@ -165,6 +172,7 @@ func TestCodeMap_ShowsWhenTheCodeChangedAfterANote(t *testing.T) {
 // Notes from two vaults: `note get --vaults` with the configured list opens
 // any of them, where a single --vault could name only one.
 func TestCodeMap_NotesFromSeveralVaultsPointAtThemAll(t *testing.T) {
+	t.Parallel()
 	two := `{"status":"ok","result":{"for":"repo:internal/a.go","vaults":[` +
 		`{"vault":"kb","total":1,"root":{"path":"","total":1,"notes":[{"id":"decision-a","path":"a.md","title":"A","type":"decision"}]}},` +
 		`{"vault":"desk","total":1,"root":{"path":"","total":1,"notes":[{"id":"journal-b","path":"b.md","title":"B","type":"journal"}]}}]}}`

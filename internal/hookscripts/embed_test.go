@@ -26,6 +26,7 @@ import (
 // script to internal/hookscripts/ should also extend this list,
 // or the script becomes orphaned ceremony (no install path).
 func TestAll_EmbedsAllCanonicalHookScripts(t *testing.T) {
+	t.Parallel()
 	scripts := hookscripts.All()
 	for _, name := range []string{
 		// Original persona / lifecycle hooks:
@@ -53,6 +54,7 @@ func TestAll_EmbedsAllCanonicalHookScripts(t *testing.T) {
 // install's per-file output rely on stable iteration; without
 // this, output diff-noise would obscure real changes.
 func TestNames_ReturnsSortedDeterministicOrder(t *testing.T) {
+	t.Parallel()
 	first := hookscripts.Names()
 	second := hookscripts.Names()
 	assert.Equal(t, first, second)
@@ -69,6 +71,7 @@ func TestNames_ReturnsSortedDeterministicOrder(t *testing.T) {
 // (any consumer project) whose vault has a different name.
 // Pin the env-var override contract.
 func TestLoadPersonaScript_HasVaultPathOverride(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("load-persona.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -86,6 +89,7 @@ func TestLoadPersonaScript_HasVaultPathOverride(t *testing.T) {
 // fallback (`*/vaultmind-*/*.md`) so neither regresses when the
 // VAULTMIND_VAULT-derived pattern was added (issue #41.6).
 func TestVaultTrackReadScript_HasVaultPathPatternOverride(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("vault-track-read.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -102,6 +106,7 @@ func TestVaultTrackReadScript_HasVaultPathPatternOverride(t *testing.T) {
 // Regression: a bare `[ -n "$VAULT_PATH_PATTERN" ]` made the hook abort on every
 // vault Read with "VAULT_PATH_PATTERN: unbound variable" (field report 2026-06-04).
 func TestVaultTrackReadScript_GuardsOptionalVarsUnderSetU(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("vault-track-read.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -122,6 +127,7 @@ func TestVaultTrackReadScript_GuardsOptionalVarsUnderSetU(t *testing.T) {
 // keeps LOAD_PERSONA_VAULT as the highest-precedence override and falls back
 // to VAULTMIND_VAULT so a single var drives every hook.
 func TestScripts_HonorVaultmindVaultOverride(t *testing.T) {
+	t.Parallel()
 	recall, ok := hookscripts.Get("vault-recall.sh")
 	require.True(t, ok)
 	assert.Contains(t, string(recall), `${VAULTMIND_VAULT:-`,
@@ -154,6 +160,7 @@ func TestScripts_HonorVaultmindVaultOverride(t *testing.T) {
 // existing single-var setups are unchanged), then the vaultmind-identity
 // convention. Pin the fallback chain so neither override regresses.
 func TestVaultRecallScript_HonorsPerConcernRecallVault(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("vault-recall.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -168,6 +175,7 @@ func TestVaultRecallScript_HonorsPerConcernRecallVault(t *testing.T) {
 // contract without a red test (the existing override test only checks
 // the bare var name, not the precedence chain).
 func TestLoadPersonaScript_FallsBackToVaultmindVault(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("load-persona.sh")
 	require.True(t, ok)
 	assert.Contains(t, string(body), `${LOAD_PERSONA_VAULT:-${VAULTMIND_VAULT:-`,
@@ -179,6 +187,7 @@ func TestLoadPersonaScript_FallsBackToVaultmindVault(t *testing.T) {
 // recall/persona vault. capture-episode.sh prefers VAULTMIND_EPISODE_VAULT,
 // falling back to VAULTMIND_VAULT, then the vaultmind-identity convention.
 func TestCaptureEpisodeScript_HonorsPerConcernEpisodeVault(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("capture-episode.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -193,6 +202,7 @@ func TestCaptureEpisodeScript_HonorsPerConcernEpisodeVault(t *testing.T) {
 // still wins (asserted elsewhere); this pins the recall-vault preference and
 // keeps the set -u guard (the chain stays ${VAR:-…}-guarded).
 func TestVaultTrackReadScript_DerivesPatternFromRecallVault(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("vault-track-read.sh")
 	require.True(t, ok)
 	src := string(body)
@@ -204,6 +214,7 @@ func TestVaultTrackReadScript_DerivesPatternFromRecallVault(t *testing.T) {
 // pass --quiet-on-no-match so off-domain prompts inject silence instead of
 // irrelevant pointers (the noise an agent feels every turn otherwise).
 func TestVaultRecallScript_UsesRelevanceFloor(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("vault-recall.sh")
 	require.True(t, ok)
 	assert.Contains(t, string(body), "--quiet-on-no-match",
@@ -215,6 +226,7 @@ func TestVaultRecallScript_UsesRelevanceFloor(t *testing.T) {
 // security-shaped contract: an attacker can't `Get("../../etc/passwd")`
 // and have it resolve.
 func TestGet_ExactMatchOnly(t *testing.T) {
+	t.Parallel()
 	body, ok := hookscripts.Get("load-persona.sh")
 	require.True(t, ok)
 	require.NotEmpty(t, body)

@@ -14,6 +14,7 @@ import (
 // VAULTMIND_PROJECT_DIR first on the same line — otherwise a Codex hook would
 // fall through to the working directory, or to a Claude path it never had.
 func TestScripts_ReadTheNeutralProjectDirFirst(t *testing.T) {
+	t.Parallel()
 	var checked int
 	for _, name := range Names() {
 		body, ok := Get(name)
@@ -38,6 +39,7 @@ func TestScripts_ReadTheNeutralProjectDirFirst(t *testing.T) {
 // 2026-09-24: 0 of 654 recall-hook sessions shared an id with the agent's
 // reads, which starved every usage-learning arm of the plasticity replay.
 func TestScripts_HookCallsForwardTheSessionID(t *testing.T) {
+	t.Parallel()
 	var checked int
 	for _, name := range Names() {
 		body, ok := Get(name)

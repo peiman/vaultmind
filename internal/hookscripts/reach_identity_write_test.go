@@ -44,6 +44,7 @@ func filePayload(tool, path string) string {
 }
 
 func TestReachHook_ReadingTheIdentityVaultIsSilent(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	for _, cmd := range []string{
 		"vaultmind note get arc-x --vault vaultmind-identity 2>&1 | head -5",
@@ -62,6 +63,7 @@ func TestReachHook_ReadingTheIdentityVaultIsSilent(t *testing.T) {
 }
 
 func TestReachHook_WritingToTheIdentityVaultFromTheShellFires(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	for _, cmd := range []string{
 		"echo x > vaultmind-identity/arcs/x.md",
@@ -97,6 +99,7 @@ func TestReachHook_WritingToTheIdentityVaultFromTheShellFires(t *testing.T) {
 }
 
 func TestReachHook_EditOrWriteInsideTheIdentityVaultFires(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	inside := filepath.Join(h.projectDir, "vaultmind-identity", "arcs", "x.md")
 	outside := filepath.Join(h.projectDir, "docs", "x.md")
@@ -111,6 +114,7 @@ func TestReachHook_EditOrWriteInsideTheIdentityVaultFires(t *testing.T) {
 
 // A sibling directory that shares the vault's name as a prefix is not the vault.
 func TestReachHook_ASiblingWithTheVaultsNameAsPrefixIsNotTheVault(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	sibling := filepath.Join(h.projectDir, "vaultmind-identity-backup", "x.md")
 	out, _ := runHookScript(t, "vault-reach.sh", h.env(false), filePayload("Write", sibling))
@@ -120,6 +124,7 @@ func TestReachHook_ASiblingWithTheVaultsNameAsPrefixIsNotTheVault(t *testing.T) 
 // A vault path set with a trailing slash left the vault's name empty, and an
 // empty name matched every command: every rm anywhere became an identity write.
 func TestReachHook_ATrailingSlashOnTheVaultPathChangesNothing(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	vault := filepath.Join(h.projectDir, "vaultmind-identity")
 	env := append(h.env(false), "VAULTMIND_VAULT="+vault+"/")
@@ -133,6 +138,7 @@ func TestReachHook_ATrailingSlashOnTheVaultPathChangesNothing(t *testing.T) {
 
 // Inside the vault, a redirect to an absolute path elsewhere writes elsewhere.
 func TestReachHook_ARedirectOutOfTheVaultIsNotAVaultWrite(t *testing.T) {
+	t.Parallel()
 	h := identityEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", h.env(false), bashPayload("cd vaultmind-identity && cat arcs/x.md > /tmp/out.md"))
 	assert.Empty(t, out)

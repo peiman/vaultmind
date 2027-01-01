@@ -16,6 +16,7 @@ import (
 // the most any length reached, for 1.18x the tokens per prompt (median, 32
 // real queries). Record: hook-excerpt-length-2026-10-04 (private repo).
 func TestRecallHook_AsksFor160TokenExcerpts(t *testing.T) {
+	t.Parallel()
 	logPath := filepath.Join(t.TempDir(), "argv.log")
 	h := newHookEnv(t, argvRecordingStub(logPath))
 	stdin, err := json.Marshal(map[string]string{"prompt": "how does spreading activation work"})

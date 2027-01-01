@@ -43,6 +43,7 @@ func pluginRead(t *testing.T, path string) []byte {
 }
 
 func TestPluginAssetsStayInSync(t *testing.T) {
+	t.Parallel()
 	for _, name := range hooks.ScriptsForProfile(hooks.ProfileKnowledge) {
 		b, ok := hookscripts.Get(name)
 		require.True(t, ok)
@@ -87,6 +88,7 @@ func pluginVersion(t *testing.T) string {
 }
 
 func TestPluginVersionTracksReleaseIntent(t *testing.T) {
+	t.Parallel()
 	var manifest struct{ Version string }
 	require.NoError(t, json.Unmarshal(pluginRead(t, ".claude-plugin/plugin.json"), &manifest))
 	changelog, err := os.ReadFile("../../CHANGELOG.md")
@@ -232,6 +234,7 @@ func TestPluginWrapperUsesMatchingPATHBinary(t *testing.T) {
 }
 
 func TestPluginSessionStartAndCoexistence(t *testing.T) {
+	t.Parallel()
 	var manifest struct {
 		Hooks map[string][]struct{ Hooks []struct{ Command string } }
 	}
@@ -269,6 +272,7 @@ func TestPluginSessionStartAndCoexistence(t *testing.T) {
 }
 
 func TestPluginPreCompactUsesKnowledgeProfile(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir()
 	dir := filepath.Join(project, "knowledge/.vaultmind")
 	require.NoError(t, os.MkdirAll(dir, 0755))
@@ -284,6 +288,7 @@ func TestPluginPreCompactUsesKnowledgeProfile(t *testing.T) {
 }
 
 func TestPluginWrapperConcurrentFirstUse(t *testing.T) {
+	t.Parallel()
 	url, requests := fakeRelease(t, runtime.GOOS, runtime.GOARCH, false)
 	data := t.TempDir()
 	root := pluginRoot(t)
@@ -333,6 +338,7 @@ var unpublishedReleases = map[string]bool{"0.10.28": true}
 // A release PR may leave the marketplace on the immediately previous published
 // release until the new tag's archives and checksums exist. No older ref is allowed.
 func TestPluginMarketplaceReleasePin(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../../.claude-plugin/marketplace.json")
 	require.NoError(t, err)
 	var market struct {
@@ -471,6 +477,7 @@ func TestPluginWrapperPublishLostRace(t *testing.T) {
 // both first runs. This mkdir always reports success, the worst case made
 // deterministic: the lock must not depend on it.
 func TestPluginWrapperLockDoesNotTrustMkdir(t *testing.T) {
+	t.Parallel()
 	url, requests := fakeRelease(t, runtime.GOOS, runtime.GOARCH, false)
 	data := t.TempDir()
 	root := pluginRoot(t)
@@ -574,6 +581,7 @@ func TestPluginWrapperTraceIsOptIn(t *testing.T) {
 }
 
 func TestPluginWrapperInfersInstalledRootAndData(t *testing.T) {
+	t.Parallel()
 	config := filepath.Join(t.TempDir(), "config with spaces")
 	// Match the throwaway Claude install, with distinct names to test ordering
 	// and the documented plugin-id sanitization (e.g. dots in marketplace names).
@@ -597,6 +605,7 @@ func TestPluginWrapperInfersInstalledRootAndData(t *testing.T) {
 }
 
 func TestPluginWrapperPreservesModelCacheEnvironment(t *testing.T) {
+	t.Parallel()
 	for _, inherited := range []bool{false, true} {
 		t.Run(fmt.Sprint(inherited), func(t *testing.T) {
 			data := t.TempDir()
@@ -618,6 +627,7 @@ func TestPluginWrapperPreservesModelCacheEnvironment(t *testing.T) {
 }
 
 func TestPluginScriptCoexistence(t *testing.T) {
+	t.Parallel()
 	scripts := hooks.ScriptsForProfile(hooks.ProfileKnowledge)
 	require.Len(t, scripts, 6, "every knowledge-profile coexistence guard must be exercised")
 	for _, name := range scripts {

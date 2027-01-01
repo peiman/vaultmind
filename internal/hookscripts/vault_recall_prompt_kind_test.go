@@ -68,6 +68,7 @@ type promptKindRow struct {
 }
 
 func TestRecallHook_SidecarRecordsPromptKind(t *testing.T) {
+	t.Parallel()
 	q := recallPromptKindQuestion
 	mention := "why does the recall hook skip a system-reminder payload " + promptKindSentinel
 	unknown := "<example>" + promptKindSentinel + " " + q + "</example>"

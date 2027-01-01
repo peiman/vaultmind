@@ -14,6 +14,7 @@ import (
 )
 
 func TestHealthHook_PluginReportsOriginalPATHVersion(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, version, marker string
 		other, alias, vault   bool
@@ -95,6 +96,7 @@ func TestHealthHook_PluginReportsOriginalPATHVersion(t *testing.T) {
 }
 
 func TestPluginSetupChecksOwnManifestVersion(t *testing.T) {
+	t.Parallel()
 	skill := string(pluginRead(t, "skills/vaultmind-setup/SKILL.md"))
 	_, block, ok := strings.Cut(skill, "```bash\n")
 	require.True(t, ok)
