@@ -102,6 +102,7 @@ func (e choiceEnv) runWith(t *testing.T, payload map[string]any, binaryOut strin
 }
 
 func TestCaptureHook_UsesTheTranscriptPathThePayloadNames(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	e.transcript(t, "someone-else", 0) // newer, and in the Claude directory
 	codex := filepath.Join(t.TempDir(), "rollout-2026-09-24T09-00-00-01a0d100.jsonl")
@@ -115,6 +116,7 @@ func TestCaptureHook_UsesTheTranscriptPathThePayloadNames(t *testing.T) {
 // looks, and a NEIGHBOUR's is. Capturing the neighbour records another session
 // as this one; capturing nothing and saying so loses one episode, honestly.
 func TestCaptureHook_NeverCapturesANeighbourForANamedSession(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	e.transcript(t, "someone-else", 0)
 
@@ -124,6 +126,7 @@ func TestCaptureHook_NeverCapturesANeighbourForANamedSession(t *testing.T) {
 }
 
 func TestCaptureHook_ANamedPathThatDoesNotExistCapturesNothing(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	e.transcript(t, "someone-else", 0)
 
@@ -133,6 +136,7 @@ func TestCaptureHook_ANamedPathThatDoesNotExistCapturesNothing(t *testing.T) {
 }
 
 func TestCaptureHook_ClaudeSessionIDStillFindsItsTranscript(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	mine := e.transcript(t, "mine", time.Hour)
 	e.transcript(t, "someone-else", 0)
@@ -144,6 +148,7 @@ func TestCaptureHook_ClaudeSessionIDStillFindsItsTranscript(t *testing.T) {
 // With no payload at all there is no session to be wrong about; the newest
 // transcript is the only guess available, as before.
 func TestCaptureHook_NoPayloadKeepsTheNewestFallback(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	e.transcript(t, "older", time.Hour)
 	newest := e.transcript(t, "newest", 0)
@@ -157,6 +162,7 @@ func TestCaptureHook_NoPayloadKeepsTheNewestFallback(t *testing.T) {
 // Found on the first live Codex test (2026-09-24). Every run now leaves one
 // line in ~/.vaultmind/capture/capture.log saying what happened.
 func TestCaptureHook_LogsEveryRunWithItsOutcome(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	mine := e.transcript(t, "mine", 0)
 
@@ -175,6 +181,7 @@ func TestCaptureHook_LogsEveryRunWithItsOutcome(t *testing.T) {
 // The log said "captured" for one on the first live Codex run; it now says what
 // the binary said.
 func TestCaptureHook_LogsWhenThereWasNothingToCapture(t *testing.T) {
+	t.Parallel()
 	e := newChoiceEnv(t)
 	e.transcript(t, "empty", 0)
 	r := e.runWith(t, map[string]any{"session_id": "empty"}, "(nothing new to capture since the last incremental capture)")

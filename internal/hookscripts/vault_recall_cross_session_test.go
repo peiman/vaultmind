@@ -42,6 +42,7 @@ func crossSessionEnvelope() string {
 }
 
 func TestRecallHook_CrossSessionEnvelopeSkipped(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"subagent hand-back":       crossSessionPrefix + handbackEnvelope() + crossSessionSuffixSubagent,
 		"hand-back peer suffix":    crossSessionPrefix + handbackEnvelope() + crossSessionSuffixPeer,
@@ -59,6 +60,7 @@ func TestRecallHook_CrossSessionEnvelopeSkipped(t *testing.T) {
 }
 
 func TestRecallHook_CrossSessionNeverSkipped(t *testing.T) {
+	t.Parallel()
 	handback := crossSessionPrefix + handbackEnvelope() + crossSessionSuffixSubagent
 	idle := crossSessionPrefix + idleEnvelope() + crossSessionSuffixPeer
 	unclosed := "<agent-message from=\"agent-1\">unclosed background task"

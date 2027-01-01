@@ -25,6 +25,7 @@ func knowledgeEnv(t *testing.T) (hookEnv, []string) {
 }
 
 func TestReachHook_WritingToARelativeKnowledgeVaultFiresWithItsTopic(t *testing.T) {
+	t.Parallel()
 	h, env := knowledgeEnv(t)
 	note := filepath.Join(h.projectDir, "vaultmind-vault", "concepts", "identifiers-and-keys.md")
 
@@ -35,6 +36,7 @@ func TestReachHook_WritingToARelativeKnowledgeVaultFiresWithItsTopic(t *testing.
 }
 
 func TestReachHook_AShellWriteToAKnowledgeVaultUsesItsConventions(t *testing.T) {
+	t.Parallel()
 	_, env := knowledgeEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, bashPayload("echo x > vaultmind-vault/concepts/x.md"))
 	assert.Contains(t, out, "knowledge base")
@@ -42,6 +44,7 @@ func TestReachHook_AShellWriteToAKnowledgeVaultUsesItsConventions(t *testing.T) 
 }
 
 func TestReachHook_ReadingAKnowledgeVaultIsSilent(t *testing.T) {
+	t.Parallel()
 	_, env := knowledgeEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, bashPayload("cat vaultmind-vault/concepts/x.md"))
 	assert.Empty(t, out)

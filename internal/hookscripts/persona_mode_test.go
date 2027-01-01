@@ -73,6 +73,7 @@ func sidecarModes(t *testing.T, env []string) []string {
 }
 
 func TestPersonaMode_ExplorePointsAtTheVaultAndServesNothing(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	env = append(env, "VAULTMIND_PERSONA_MODE=explore")
 
@@ -89,6 +90,7 @@ func TestPersonaMode_ExplorePointsAtTheVaultAndServesNothing(t *testing.T) {
 }
 
 func TestPersonaMode_DefaultIsServedAndRecorded(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 
 	out := runPersonaHookSession(t, project, env, "s-served")
@@ -100,6 +102,7 @@ func TestPersonaMode_DefaultIsServedAndRecorded(t *testing.T) {
 }
 
 func TestPersonaMode_ExploreListsEveryConfiguredVault(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	desk := filepath.Join(project, "desk")
 	require.NoError(t, os.MkdirAll(desk, 0o750))
@@ -117,6 +120,7 @@ func TestPersonaMode_ExploreListsEveryConfiguredVault(t *testing.T) {
 // and the same session always gets the same arm (a compaction must not switch
 // a session to the other arm mid-way).
 func TestPersonaMode_AlternateSplitsBySessionAndIsStable(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	env = append(env, "VAULTMIND_PERSONA_MODE=alternate")
 
@@ -131,6 +135,7 @@ func TestPersonaMode_AlternateSplitsBySessionAndIsStable(t *testing.T) {
 }
 
 func TestPersonaMode_UnknownModeFallsBackToServed(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	env = append(env, "VAULTMIND_PERSONA_MODE=exploer")
 
@@ -143,6 +148,7 @@ func TestPersonaMode_UnknownModeFallsBackToServed(t *testing.T) {
 // The served record carries the right values in the right fields: a shifted
 // printf argument still parses as JSON, so checking only the arm misses it.
 func TestPersonaMode_ServedRecordHasItsFieldsInPlace(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 
 	runPersonaHookSession(t, project, env, "s-fields")
@@ -163,6 +169,7 @@ func TestPersonaMode_ServedRecordHasItsFieldsInPlace(t *testing.T) {
 // A session assigned to explore stays in explore in the log even when the
 // vault is missing, or the comparison counts it in the wrong arm.
 func TestPersonaMode_MissingVaultKeepsTheAssignedArmInTheLog(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	require.NoError(t, os.RemoveAll(filepath.Join(project, "vaultmind-identity")))
 	env = append(env, "VAULTMIND_PERSONA_MODE=explore")
@@ -177,6 +184,7 @@ func TestPersonaMode_MissingVaultKeepsTheAssignedArmInTheLog(t *testing.T) {
 // on 2026-09-25. The clock is pinned by a date stub to make the collision
 // certain rather than likely.
 func TestPersonaMode_SameSecondSessionsKeepSeparateRecords(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	binDir := strings.SplitN(envValue(env, "PATH"), ":", 2)[0]
 	hookscripts.InstallStub(t, binDir, "date", "echo 20260925T120000\n")
@@ -191,6 +199,7 @@ func TestPersonaMode_SameSecondSessionsKeepSeparateRecords(t *testing.T) {
 // An id long enough to push the file name past the filesystem limit (255
 // bytes) must still leave a record; the write used to fail silently.
 func TestPersonaMode_LongSessionIDStillLeavesARecord(t *testing.T) {
+	t.Parallel()
 	project, env := installPersonaHook(t, personaCallLogStub)
 	env = append(env, "VAULTMIND_PERSONA_MODE=explore")
 
@@ -200,6 +209,7 @@ func TestPersonaMode_LongSessionIDStillLeavesARecord(t *testing.T) {
 }
 
 func TestPersona_UserScopeUsesActiveProject(t *testing.T) {
+	t.Parallel()
 	installed, env := installPersonaHook(t, personaCallLogStub)
 	active := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(active, "vaultmind-identity"), 0o750))

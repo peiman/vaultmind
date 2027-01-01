@@ -15,6 +15,7 @@ import (
 // where the agent looks is the present-but-dead class again, one level up.
 
 func TestHealthHook_SurfacesStaleIndexWarning(t *testing.T) {
+	t.Parallel()
 	dir := projectWithVault(t)
 	stub := stubVaultmind(t,
 		"Index: 42 notes (bge-m3)\n⚠ Stale index: 3 note(s) changed since last index pass\nIssues: 0 errors, 1 warnings\n")
@@ -29,6 +30,7 @@ func TestHealthHook_SurfacesStaleIndexWarning(t *testing.T) {
 }
 
 func TestHealthHook_NoStaleWarningWhenIndexIsFresh(t *testing.T) {
+	t.Parallel()
 	dir := projectWithVault(t)
 	stub := stubVaultmind(t, "Index: 42 notes (bge-m3)\nIssues: 0 errors, 0 warnings\n")
 	out, _ := runHealthHook(t, dir, stub)

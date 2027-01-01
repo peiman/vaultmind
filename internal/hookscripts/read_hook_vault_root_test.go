@@ -17,6 +17,7 @@ import (
 // looked up in the project. A vault has .vaultmind/config.yaml or index.db,
 // the rule `vaultmind`'s own discovery uses.
 func TestReadHooks_WalkPastAScriptsOnlyDotVaultmind(t *testing.T) {
+	t.Parallel()
 	for _, script := range []string{"vault-track-read.sh", "vault-block-read.sh"} {
 		t.Run(script, func(t *testing.T) {
 			logPath := filepath.Join(t.TempDir(), "argv.log")

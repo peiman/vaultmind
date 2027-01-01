@@ -112,6 +112,7 @@ func TestEnvelopeTimingSamples(t *testing.T) {
 }
 
 func TestRecallHook_HarnessEnvelopeCheapGate(t *testing.T) {
+	t.Parallel()
 	for name, prompt := range map[string]string{
 		"prose before": "Explain <task-notification hint=\"example\">finished</task-notification>",
 		"prose after":  "<task-notification>finished</task-notification> explain the result",
@@ -135,6 +136,7 @@ func TestRecallHook_HarnessEnvelopeCheapGate(t *testing.T) {
 }
 
 func TestRecallHook_HarnessEnvelopeParserLocale(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("BSD awk UTF-8 byte splitting is specific to the stock macOS hook environment")
 	}
@@ -159,6 +161,7 @@ func TestRecallHook_HarnessEnvelopeParserLocale(t *testing.T) {
 
 // Exercise the stock bash hook with a recording binary, not script-text checks.
 func TestRecallHook_HarnessEnvelopesOnly(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"task notification":     " \n<task-notification>\n<task-id>abc</task-id>\ncompleted\n</task-notification>\t ",
 		"combined":              "<system-reminder>remember the setup</system-reminder>\n\t<cross-session-message from=\"other\">finished the background job</cross-session-message>",
@@ -222,6 +225,7 @@ func TestRecallHook_HarnessEnvelopesOnly(t *testing.T) {
 }
 
 func TestRecallHook_HarnessEnvelopesWithUserText(t *testing.T) {
+	t.Parallel()
 	question := "how does spreading activation work"
 	cases := map[string]string{
 		"after":           "<task-notification>completed the job</task-notification> " + question,
@@ -239,6 +243,7 @@ func TestRecallHook_HarnessEnvelopesWithUserText(t *testing.T) {
 }
 
 func TestRecallHook_HarnessEnvelopeRejectsMalformedInput(t *testing.T) {
+	t.Parallel()
 	cases := []string{
 		"how does <task-notification> without a closing tag work",
 		"how does <task-notification-extra>completed</task-notification-extra> work",
@@ -273,6 +278,7 @@ func TestRecallHook_HarnessEnvelopeRejectsMalformedInput(t *testing.T) {
 // Use the real hook even for repeated skips; the rolling record must remain
 // bounded, parseable, private, and free of prompt contents under a normal umask.
 func TestRecallHook_HarnessEnvelopeLogBoundAndPermissions(t *testing.T) {
+	t.Parallel()
 	marker := filepath.Join(t.TempDir(), "argv.log")
 	h := newHookEnv(t, argvRecordingStub(marker))
 	logDir := filepath.Join(h.home, ".vaultmind", "userprompt-hook")
@@ -307,6 +313,7 @@ func TestRecallHook_HarnessEnvelopeLogBoundAndPermissions(t *testing.T) {
 }
 
 func TestRecallHook_HarnessEnvelopeLoggingFailureIsQuiet(t *testing.T) {
+	t.Parallel()
 	for _, failure := range []string{"directory", "file", "lock"} {
 		t.Run(failure, func(t *testing.T) {
 			h := newHookEnv(t, fastStub)
@@ -332,6 +339,7 @@ func TestRecallHook_HarnessEnvelopeLoggingFailureIsQuiet(t *testing.T) {
 // another writer holding the lock and a mkdir that always reports success (the
 // worst case, deterministic), the skip must still respect the held lock.
 func TestRecallHook_EnvelopeLogLockDoesNotTrustMkdir(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, fastStub)
 	logDir := filepath.Join(h.home, ".vaultmind", "userprompt-hook")
 	require.NoError(t, os.MkdirAll(logDir, 0o700))

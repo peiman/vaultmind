@@ -93,6 +93,7 @@ func shellSingleQuote(s string) string {
 // No vault -> the hook stays completely silent (it only speaks when there's
 // something to onboard).
 func TestHealthHook_NoVaultIsSilent(t *testing.T) {
+	t.Parallel()
 	out, errOut := runHealthHook(t, t.TempDir(), "")
 	assert.Empty(t, strings.TrimSpace(out), "no vault must produce no stdout")
 	assert.Empty(t, strings.TrimSpace(errOut))
@@ -101,6 +102,7 @@ func TestHealthHook_NoVaultIsSilent(t *testing.T) {
 // Vault present, binary missing -> name the install command (the P0 case: a
 // vector-2 adopter who cloned a repo with a committed vault).
 func TestHealthHook_VaultButNoBinaryNamesInstall(t *testing.T) {
+	t.Parallel()
 	out, errOut := runHealthHook(t, projectWithVault(t), "")
 	assert.Contains(t, out, "not installed")
 	assert.Contains(t, out, "go install github.com/peiman/vaultmind@latest")
@@ -113,6 +115,7 @@ func TestHealthHook_VaultButNoBinaryNamesInstall(t *testing.T) {
 // embeddings (reported from the first live Codex session, 2026-09-24); doctor
 // says "keyword-only retrieval", and so must the notice built from it.
 func TestHealthHook_NoEmbeddingsSaysKeywordOnly(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmind(t, "Embeddings: none (5 notes) — keyword-only retrieval")
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
 	assert.Contains(t, out, "keyword-only")
@@ -122,6 +125,7 @@ func TestHealthHook_NoEmbeddingsSaysKeywordOnly(t *testing.T) {
 
 // Index on MiniLM -> active-but-degraded, naming the upgrade path.
 func TestHealthHook_MiniLMNamesUpgrade(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmind(t, "Embeddings: dense 50/50 (minilm), sparse 0/50, colbert 0/50")
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
 	assert.Contains(t, strings.ToLower(out), "degraded")
@@ -131,6 +135,7 @@ func TestHealthHook_MiniLMNamesUpgrade(t *testing.T) {
 // A pinned note's title is free text inside doctor. Matching it as a verdict
 // turned a healthy BGE-M3 vault into "degraded recall" (review of #315).
 func TestHealthHook_PinnedTitleDoesNotChangeTheRecallTier(t *testing.T) {
+	t.Parallel()
 	doctorOut := "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n" +
 		"Pinned notes: 1 (40 tokens; session-start budget 1500)\n" +
 		"  work-ledger  Fixing degraded recall  40 tokens\n"
@@ -142,6 +147,7 @@ func TestHealthHook_PinnedTitleDoesNotChangeTheRecallTier(t *testing.T) {
 // Index on BGE-M3 -> active, one-line confirmation + the ask flow. Must NOT
 // trip the degraded-recall branch (guards a regex that accidentally matches).
 func TestHealthHook_BGEM3ShowsActive(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmind(t, "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50")
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
 	assert.Contains(t, out, "full BGE-M3 hybrid")
@@ -151,6 +157,7 @@ func TestHealthHook_BGEM3ShowsActive(t *testing.T) {
 }
 
 func TestHealthHook_RelaysSparseFormatNotice(t *testing.T) {
+	t.Parallel()
 	doctorOut := "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n" +
 		"⚠ sparse vectors are an older format; hybrid ranking still counts special tokens\n" +
 		"  run: vaultmind index --embed --vault /v"
@@ -161,6 +168,7 @@ func TestHealthHook_RelaysSparseFormatNotice(t *testing.T) {
 }
 
 func TestHealthHook_RelaysEmbedTextNotice(t *testing.T) {
+	t.Parallel()
 	doctorOut := "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n" +
 		"⚠ embeddings predate title embedding; note titles do not count in semantic ranking\n" +
 		"  run: vaultmind index --embed --vault /v"
@@ -175,6 +183,7 @@ func TestHealthHook_RelaysEmbedTextNotice(t *testing.T) {
 // the (minilm)/(bge-m3) literals, so before the fix it fell through to the
 // generic nudge and the partial degradation went unspoken (review finding).
 func TestHealthHook_MixedModelTreatedAsPartiallyDegraded(t *testing.T) {
+	t.Parallel()
 	doctorOut := "Embeddings: dense 78/78 (mixed), sparse 31/78, colbert 31/78\n" +
 		"  mixed-model state: 47 minilm, 31 bge-m3\n" +
 		"⚠ Partial BGE-M3 coverage: 47 note(s) missing sparse, 47 missing colbert"
@@ -188,6 +197,7 @@ func TestHealthHook_MixedModelTreatedAsPartiallyDegraded(t *testing.T) {
 // stdout — not be laundered into a 'Try: vaultmind ask' nudge that fails the
 // same way. Always exit 0 (the hook must never wedge a session). Review finding.
 func TestHealthHook_DoctorFailureSurfacedNotLaundered(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmindFailing(t, `Error: vault path "x" does not exist or is not a directory`, 1)
 	out, errOut := runHealthHook(t, projectWithVault(t), stub)
 	assert.Contains(t, out, "doctor` failed")
@@ -199,6 +209,7 @@ func TestHealthHook_DoctorFailureSurfacedNotLaundered(t *testing.T) {
 // doctor SUCCEEDS but prints an unrecognized shape (older binary) -> minimal,
 // honest generic nudge. The safety-net branch, previously untested.
 func TestHealthHook_UnrecognizedDoctorOutputFallsBackMinimally(t *testing.T) {
+	t.Parallel()
 	out, _ := runHealthHook(t, projectWithVault(t), stubVaultmind(t, "some future doctor format"))
 	assert.Contains(t, out, "Try: vaultmind ask")
 }
@@ -206,6 +217,7 @@ func TestHealthHook_UnrecognizedDoctorOutputFallsBackMinimally(t *testing.T) {
 // VAULTMIND_VAULT override wins over conventional-dir detection — this is what
 // the parameterized settings stanza bakes in for an adopter with a custom vault.
 func TestHealthHook_RespectsVaultmindVaultOverride(t *testing.T) {
+	t.Parallel()
 	override := t.TempDir() // outside CLAUDE_PROJECT_DIR, no conventional dir
 	out, _ := runHealthHook(t, t.TempDir(), "", "VAULTMIND_VAULT="+override)
 	assert.Contains(t, out, override, "the nudge must name the overridden vault path")
@@ -215,6 +227,7 @@ func TestHealthHook_RespectsVaultmindVaultOverride(t *testing.T) {
 // Persona adopters ship vaultmind-identity/, not vaultmind-vault/ — the second
 // detection arm. Previously every test used vaultmind-vault.
 func TestHealthHook_DetectsVaultmindIdentity(t *testing.T) {
+	t.Parallel()
 	dir := projectWithVaultNamed(t, "vaultmind-identity")
 	out, _ := runHealthHook(t, dir, "")
 	assert.Contains(t, out, "vaultmind-identity")
@@ -226,6 +239,7 @@ func TestHealthHook_DetectsVaultmindIdentity(t *testing.T) {
 // embedding counts were all present. Doctor now reports the runtime; the hook
 // must lead with it and must NOT also claim full recall.
 func TestHealthHook_RuntimeDownBeatsFullRecall(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmind(t, "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n"+
 		"⚠ semantic search is unavailable because the embedding runtime failed to start (Error setting ORT API base: 2); "+
 		"ask falls back to keyword-only. Usually an ONNX Runtime older than 1.29 next to the binary or on the library path; "+
@@ -256,6 +270,7 @@ const healthyTier = "Embeddings: dense 5/5 (bge-m3), sparse 5/5, colbert 5/5"
 // (found 2026-09-24), searching on background-task notifications all along.
 // Session start is the surface an agent actually reads, so it says so there.
 func TestHealthHook_SaysWhenHookScriptsAreOutOfDate(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmindWithStatus(t, healthyTier,
 		`{"scripts":[{"name":"vault-recall.sh","state":"drifted"},{"name":"load-persona.sh","state":"in_sync"},{"name":"capture-episode.sh","state":"missing"}]}`)
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
@@ -266,6 +281,7 @@ func TestHealthHook_SaysWhenHookScriptsAreOutOfDate(t *testing.T) {
 }
 
 func TestHealthHook_CodexProjectsGetTheCodexRefresh(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmindWithStatus(t, healthyTier,
 		`{"scripts":[],"codex":{"scripts":[{"name":"vault-recall.sh","state":"drifted"}]}}`)
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
@@ -278,6 +294,7 @@ func TestHealthHook_CodexProjectsGetTheCodexRefresh(t *testing.T) {
 // it on Claude Code scripts it never had. Cursor's own scripts get their own
 // line and their own refresh.
 func TestHealthHook_CursorProjectsGetTheCursorRefresh(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmindWithStatus(t, healthyTier,
 		`{"scripts":[],"cursor":{"scripts":[{"name":"vault-code-map.sh","state":"drifted"},{"name":"cursor-adapter.sh","state":"in_sync"}]}}`)
 	out, _ := runHealthHook(t, projectWithVault(t), stub)
@@ -287,6 +304,7 @@ func TestHealthHook_CursorProjectsGetTheCursorRefresh(t *testing.T) {
 }
 
 func TestHealthHook_UpToDateScriptsSayNothingAboutThem(t *testing.T) {
+	t.Parallel()
 	stub := stubVaultmindWithStatus(t, healthyTier,
 		`{"scripts":[{"name":"vault-recall.sh","state":"in_sync"}],"codex":{"scripts":[{"name":"load-persona.sh","state":"in_sync"}]}}`)
 	out, _ := runHealthHook(t, projectWithVault(t), stub)

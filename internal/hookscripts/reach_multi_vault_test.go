@@ -33,6 +33,7 @@ func mixedEnv(t *testing.T) (hookEnv, []string, string, string) {
 }
 
 func TestReachHook_AWriteToTheKnowledgeVaultOfAMixedProjectAsksThatVault(t *testing.T) {
+	t.Parallel()
 	_, env, _, knowledge := mixedEnv(t)
 	note := filepath.Join(knowledge, "concepts", "ledger-store.md")
 
@@ -44,6 +45,7 @@ func TestReachHook_AWriteToTheKnowledgeVaultOfAMixedProjectAsksThatVault(t *test
 }
 
 func TestReachHook_AWriteToTheIdentityVaultOfAMixedProjectKeepsArcDiscipline(t *testing.T) {
+	t.Parallel()
 	_, env, identity, _ := mixedEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, filePayload("Edit", filepath.Join(identity, "arcs", "x.md")))
 	assert.Contains(t, out, identityQuery)
@@ -51,6 +53,7 @@ func TestReachHook_AWriteToTheIdentityVaultOfAMixedProjectKeepsArcDiscipline(t *
 }
 
 func TestReachHook_AShellWriteToTheKnowledgeVaultOfAMixedProjectIsSeen(t *testing.T) {
+	t.Parallel()
 	_, env, _, knowledge := mixedEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, bashPayload("echo x > "+knowledge+"/concepts/x.md"))
 	assert.Contains(t, out, "knowledge base")
@@ -59,6 +62,7 @@ func TestReachHook_AShellWriteToTheKnowledgeVaultOfAMixedProjectIsSeen(t *testin
 
 // Commit and push still search every vault: they are not about one vault.
 func TestReachHook_ACommitInAMixedProjectStillSearchesEveryVault(t *testing.T) {
+	t.Parallel()
 	_, env, _, _ := mixedEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, bashPayload("git commit -m x"))
 	assert.Contains(t, out, "--vaults")
@@ -66,6 +70,7 @@ func TestReachHook_ACommitInAMixedProjectStillSearchesEveryVault(t *testing.T) {
 
 // Desk and journal files are named date-first; the date is not the topic.
 func TestReachHook_ALeadingDateIsNotPartOfTheTopic(t *testing.T) {
+	t.Parallel()
 	_, env, _, knowledge := mixedEnv(t)
 	note := filepath.Join(knowledge, "concepts", "2026-09-25-deferring-to-tomorrow.md")
 	out, _ := runHookScript(t, "vault-reach.sh", env, filePayload("Write", note))
@@ -75,6 +80,7 @@ func TestReachHook_ALeadingDateIsNotPartOfTheTopic(t *testing.T) {
 // Vaults are matched by path, not by a name found anywhere in the command:
 // "kb" is not "kb-archive", and two vaults can share a directory name.
 func TestReachHook_OverlappingVaultNamesTargetTheRightVault(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	kb := filepath.Join(h.projectDir, "kb")
 	archive := filepath.Join(h.projectDir, "kb-archive")
@@ -95,6 +101,7 @@ func TestReachHook_OverlappingVaultNamesTargetTheRightVault(t *testing.T) {
 // cp and mv write their LAST argument: copying into an identity vault is a
 // write to it, whatever vault the source came from.
 func TestReachHook_CopyingIntoAVaultTargetsTheDestination(t *testing.T) {
+	t.Parallel()
 	_, env, identity, knowledge := mixedEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env,
 		bashPayload("cp "+knowledge+"/concepts/x.md "+identity+"/arcs/"))
@@ -105,6 +112,7 @@ func TestReachHook_CopyingIntoAVaultTargetsTheDestination(t *testing.T) {
 // The query must reach the vault being written even if the primary vault is
 // not there.
 func TestReachHook_AWriteToAVaultStillFiresWhenThePrimaryIsMissing(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	knowledge := filepath.Join(h.projectDir, "kb")
 	require.NoError(t, os.MkdirAll(knowledge, 0o750))
@@ -116,6 +124,7 @@ func TestReachHook_AWriteToAVaultStillFiresWhenThePrimaryIsMissing(t *testing.T)
 // Relative paths resolve against the directory the command actually runs in,
 // which the harness sends as "cwd" — not the project root.
 func TestReachHook_RelativePathsResolveAgainstTheCommandsDirectory(t *testing.T) {
+	t.Parallel()
 	_, env, identity, _ := mixedEnv(t)
 	payload := `{"tool_name":"Bash","cwd":"` + identity + `","tool_input":{"command":"echo x > arcs/x.md"}}`
 	out, _ := runHookScript(t, "vault-reach.sh", env, payload)
@@ -124,6 +133,7 @@ func TestReachHook_RelativePathsResolveAgainstTheCommandsDirectory(t *testing.T)
 
 // A vault nested inside another belongs to the innermost one.
 func TestReachHook_ANestedVaultOwnsItsOwnWrites(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	outer := filepath.Join(h.projectDir, "outer")
 	inner := filepath.Join(outer, "inner")
@@ -137,6 +147,7 @@ func TestReachHook_ANestedVaultOwnsItsOwnWrites(t *testing.T) {
 
 // Copying OUT of a vault writes elsewhere: only the destination counts.
 func TestReachHook_CopyingOutOfAVaultIsNotAVaultWrite(t *testing.T) {
+	t.Parallel()
 	_, env, _, knowledge := mixedEnv(t)
 	out, _ := runHookScript(t, "vault-reach.sh", env, bashPayload("cp "+knowledge+"/concepts/x.md /tmp/"))
 	assert.Empty(t, out)
@@ -144,6 +155,7 @@ func TestReachHook_CopyingOutOfAVaultIsNotAVaultWrite(t *testing.T) {
 
 // Edit and Write pick the innermost vault too, as shell writes do.
 func TestReachHook_AWriteIntoANestedVaultTargetsTheInnermost(t *testing.T) {
+	t.Parallel()
 	h := newHookEnv(t, argsStub)
 	outer := filepath.Join(h.projectDir, "outer")
 	inner := filepath.Join(outer, "inner")
@@ -156,6 +168,7 @@ func TestReachHook_AWriteIntoANestedVaultTargetsTheInnermost(t *testing.T) {
 // Redirects are not arguments: "cp x kb/ 2>/dev/null" copies into kb. And tee
 // writes to every file it is given, not only the last.
 func TestReachHook_RedirectsAndTeeTargetsDoNotHideAWrite(t *testing.T) {
+	t.Parallel()
 	_, env, _, knowledge := mixedEnv(t)
 	for _, cmd := range []string{
 		"cp /tmp/x.md " + knowledge + "/ 2>/dev/null",
