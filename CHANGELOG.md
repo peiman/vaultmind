@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- BGE-M3 indexes now use the reference tokenization. Rebuild them once with `vaultmind index --embed`; MiniLM indexes are unaffected, and `doctor` and `ask` say when a rebuild is needed (#498).
+- BGE-M3 text is now split exactly as the model's reference tokenizer splits it, line breaks and special characters included. Rebuild BGE-M3 indexes once with `vaultmind index --embed`; MiniLM indexes are unaffected, and `doctor` and `ask` say when a rebuild is needed (#498).
 - `vaultmind index --embed` shows progress while it embeds the passages of long notes. That stage can take longer than the notes themselves, and it printed nothing, so the run looked stuck.
 
 ## [0.10.35] - 2027-01-01

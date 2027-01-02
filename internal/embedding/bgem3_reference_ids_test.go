@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/knights-analytics/hugot/backends"
 	"github.com/knights-analytics/hugot/pipelines"
@@ -32,7 +34,7 @@ func TestBGEM3TokenIDsMatchReferenceCorpus(t *testing.T) {
 	require.NotEmpty(t, fixture.Cases)
 	for _, tc := range fixture.Cases {
 		batch := backends.NewBatch(1)
-		err := preprocessBGEM3For(p)(batch, []string{tc.Text})
+		err := preprocessFor(p)(batch, []string{tc.Text})
 		require.Error(t, err)
 		require.Len(t, batch.Input, 1)
 		require.Equal(t, tc.IDs, batch.Input[0].TokenIDs, tc.Text)
@@ -40,35 +42,42 @@ func TestBGEM3TokenIDsMatchReferenceCorpus(t *testing.T) {
 	}
 }
 
-func TestBGEM3WhitespaceFoldPreservesOffsetsAndWords(t *testing.T) {
-	raw := readBGEM3Tokenizer(t)
-	e, err := NewSpanEmbedder(raw, BGEM3MaxTokens)
+// Spans index the text the caller passed, not the normalized text, so a fold
+// that changes byte lengths must still give ranges on rune boundaries.
+func TestBGEM3SpansIndexTheOriginalText(t *testing.T) {
+	e, err := NewSpanEmbedder(readBGEM3Tokenizer(t), BGEM3MaxTokens)
 	require.NoError(t, err)
-	text := "First line\nsecond line\n\nnew paragraph"
-	spans, err := e.TokenSpans(text, 0)
-	require.NoError(t, err)
-	for _, span := range spans {
-		require.LessOrEqual(t, span[1], len(text))
-		piece := text[span[0]:span[1]]
-		require.NotEmpty(t, strings.TrimSpace(piece))
-		require.Equal(t, foldBGEM3Whitespace(piece), foldBGEM3Whitespace(text)[span[0]:span[1]])
-	}
-
-	batch := backends.NewBatch(1)
-	defer func() { _ = batch.Destroy() }()
-	backends.TokenizeInputs(batch, e.spanTok, []string{foldBGEM3Whitespace(text)})
-	require.Len(t, batch.Input, 1)
-	input := batch.Input[0]
-	require.Equal(t, len(text), len(input.Raw))
-	weights := make([]float32, len(input.Offsets))
-	_, _, before, _ := alignQueryTokens(text, input.Offsets, weights, len(weights)-1)
-	_, _, after, _ := alignQueryTokens(input.Raw, input.Offsets, weights, len(weights)-1)
-	require.Equal(t, before, after)
-	require.Equal(t, strings.Fields(text), after)
-}
-
-func TestBGEM3WhitespaceFoldKeepsByteLength(t *testing.T) {
-	for _, text := range []string{"a\tb\r\nc", "å\n東京\tβ"} {
-		require.Equal(t, len(text), len(foldBGEM3Whitespace(text)))
+	for _, text := range []string{
+		"First line\nsecond line\n\nnew paragraph",
+		"a\tb\r\nc",
+		"x² + y² … 5 µm, ½ cup",
+		"ﬁnal ﬂow ＡＢＣ １２３",
+		"𝐛𝐨𝐥𝐝 and 𝘪𝘵𝘢𝘭𝘪𝘤 letters",
+	} {
+		spans, err := e.TokenSpans(text, 0)
+		require.NoError(t, err)
+		require.NotEmpty(t, spans, text)
+		last := 0
+		pieces := ""
+		covered := make([]bool, len(text))
+		for _, span := range spans {
+			require.LessOrEqual(t, last, span[0], text)
+			require.LessOrEqual(t, span[0], span[1], text)
+			require.LessOrEqual(t, span[1], len(text), text)
+			require.True(t, utf8.ValidString(text[span[0]:span[1]]), "%q cut inside a rune: %v", text, span)
+			last = span[0]
+			pieces += strings.TrimSpace(text[span[0]:span[1]])
+			for i := span[0]; i < span[1]; i++ {
+				covered[i] = true
+			}
+		}
+		if len(text) == utf8.RuneCountInString(text) {
+			require.Equal(t, strings.Join(strings.Fields(text), ""), pieces, "plain text is split once, with no overlap")
+		}
+		for i, r := range text {
+			if !unicode.IsSpace(r) {
+				require.True(t, covered[i], "%q: no span covers %q at byte %d", text, r, i)
+			}
+		}
 	}
 }

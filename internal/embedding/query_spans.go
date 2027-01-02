@@ -97,7 +97,7 @@ func tokenizeSpanWindow(tok *backends.Tokenizer, window string) ([][2]uint, []ui
 	}
 	batch := backends.NewBatch(1)
 	defer func() { _ = batch.Destroy() }()
-	backends.TokenizeInputs(batch, tok, []string{foldBGEM3Whitespace(window)})
+	backends.TokenizeInputs(batch, tok, []string{window})
 	if len(batch.Input) == 0 {
 		return nil, nil, fmt.Errorf("tokenizer returned no input")
 	}
