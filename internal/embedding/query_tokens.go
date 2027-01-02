@@ -116,7 +116,9 @@ func contentTokenSpans(offsets [][2]uint, special []uint32) [][2]int {
 }
 
 // alignTokenWords maps each token onto the whitespace word that contains
-// its start byte. An empty offset (start == end) is not a word. Missing
+// its first non-space byte: BGE-M3 keeps the space before a word inside the
+// word's own token, so the range usually starts on that space. A token of
+// spaces alone belongs to no word. An empty offset (start == end) is not a word. Missing
 // offsets leave every index at -1 and return no words, so the caller does
 // not fall back to the first N words.
 func alignTokenWords(text string, offsets [][2]uint) ([]string, []int) {
@@ -129,10 +131,10 @@ func alignTokenWords(text string, offsets [][2]uint) ([]string, []int) {
 	}
 	words, spans := whitespaceSpans(text)
 	for ti, off := range offsets {
-		if off[0] == off[1] {
+		start := firstNonSpace(text, int(off[0]), int(off[1]))
+		if start < 0 {
 			continue
 		}
-		start := int(off[0])
 		for wi, sp := range spans {
 			if start >= sp[0] && start < sp[1] {
 				tokenWord[ti] = wi
@@ -141,6 +143,20 @@ func alignTokenWords(text string, offsets [][2]uint) ([]string, []int) {
 		}
 	}
 	return words, tokenWord
+}
+
+// firstNonSpace returns the first byte in [start, end) that begins a
+// non-space rune, or -1 when there is none.
+func firstNonSpace(text string, start, end int) int {
+	end = min(end, len(text))
+	for i := start; i < end; {
+		r, size := utf8.DecodeRuneInString(text[i:])
+		if !unicode.IsSpace(r) {
+			return i
+		}
+		i += size
+	}
+	return -1
 }
 
 // whitespaceSpans splits text the same way strings.Fields does, and keeps
