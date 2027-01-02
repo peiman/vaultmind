@@ -23,6 +23,14 @@ func preprocessFor(p *pipelines.FeatureExtractionPipeline) func(*backends.Pipeli
 	}
 }
 
+// preprocessBGEM3For applies the model normalizer missing from go-huggingface.
+func preprocessBGEM3For(p *pipelines.FeatureExtractionPipeline) func(*backends.PipelineBatch, []string) error {
+	preprocess := preprocessFor(p)
+	return func(batch *backends.PipelineBatch, inputs []string) error {
+		return preprocess(batch, foldBGEM3WhitespaceAll(inputs))
+	}
+}
+
 // forwardOn runs p's model on an already-preprocessed batch.
 func forwardOn(ctx context.Context, p *pipelines.FeatureExtractionPipeline, batch *backends.PipelineBatch) error {
 	return backends.RunSessionOnBatch(ctx, batch, p.BasePipeline)

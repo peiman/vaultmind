@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// noteAskFormatStale records the sparse and title stamps on an ask result.
+// noteAskFormatStale records the sparse and embed-text stamps on an ask result.
 // A failed read leaves the field unset and is logged, the same as before.
 // It also marks delivered notes whose files changed since they were indexed.
 func noteAskFormatStale(result *query.AskResult, db *index.DB, vaultPath string) {
@@ -34,7 +34,7 @@ func noteAskFormatStale(result *query.AskResult, db *index.DB, vaultPath string)
 	}
 }
 
-// writeAskFormatNotices prints the sparse notice, then the title notice,
+// writeAskFormatNotices prints the sparse notice, then the embed-text notice,
 // before ask's results. A hook caller stays silent inside each writer.
 func writeAskFormatNotices(w io.Writer, result *query.AskResult) {
 	if result == nil {

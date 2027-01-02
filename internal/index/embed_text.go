@@ -54,7 +54,7 @@ func noteIDs(batch []noteText) []string {
 	return ids
 }
 
-// appendUnrewritten keeps the ids a title upgrade must clear. A pass that is
+// appendUnrewritten keeps the ids an embed-format upgrade must clear. A pass that is
 // not an upgrade leaves stored vectors alone, so it records nothing.
 func appendUnrewritten(upgrade bool, dst, ids []string) []string {
 	if !upgrade || len(ids) == 0 {
@@ -104,8 +104,8 @@ func (idx *Indexer) announceTitleReembed(n int) error {
 	if w == nil {
 		w = os.Stderr
 	}
-	if _, err := fmt.Fprintf(w, "re-embedding %d notes (titles are now embedded)\n", n); err != nil {
-		return fmt.Errorf("reporting title re-embed: %w", err)
+	if _, err := fmt.Fprintf(w, "re-embedding %d notes (embedding format upgrade)\n", n); err != nil {
+		return fmt.Errorf("reporting embedding format upgrade: %w", err)
 	}
 	return nil
 }

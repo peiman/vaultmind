@@ -170,11 +170,11 @@ func TestHealthHook_RelaysSparseFormatNotice(t *testing.T) {
 func TestHealthHook_RelaysEmbedTextNotice(t *testing.T) {
 	t.Parallel()
 	doctorOut := "Embeddings: dense 50/50 (bge-m3), sparse 50/50, colbert 50/50\n" +
-		"⚠ embeddings predate title embedding; note titles do not count in semantic ranking\n" +
+		"⚠ embeddings were made by an older version; search ranking is less accurate until they are rebuilt\n" +
 		"  run: vaultmind index --embed --vault /v"
 	out, _ := runHealthHook(t, projectWithVault(t), stubVaultmind(t, doctorOut))
 	assert.Contains(t, out, "full BGE-M3 hybrid")
-	assert.Equal(t, 1, strings.Count(out, "embeddings predate title embedding"))
+	assert.Equal(t, 1, strings.Count(out, "embeddings were made by an older version"))
 	assert.Contains(t, out, "run: vaultmind index --embed --vault /v")
 }
 

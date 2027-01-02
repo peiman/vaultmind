@@ -358,6 +358,9 @@ pin file and fail on any drift in the listed modules, including transitive
 dependencies. Update the pin only after running this harness and recording the
 numbers in the PR.
 
+The parity harness proves sameness across dependency versions; the reference-ID
+test proves that BGE-M3 tokenization is correct.
+
 ## FAQ
 
 ### Q: When should I use golden files vs assertions?

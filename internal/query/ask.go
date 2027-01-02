@@ -174,7 +174,7 @@ type AskResult struct {
 	// SparseFormatStale is true when stored sparse vectors predate the format
 	// that drops CLS, SEP, PAD, and UNK. Absent when current. schema_version stays v1.
 	SparseFormatStale bool `json:"sparse_format_stale,omitempty"`
-	// EmbedTextStale is true when stored dense vectors predate title embedding.
+	// EmbedTextStale is true when stored vectors predate the current embed format.
 	// Absent when current. schema_version stays v1.
 	EmbedTextStale bool `json:"embed_text_stale,omitempty"`
 	// StaleNotes counts delivered notes whose file changed on disk since they

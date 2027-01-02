@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- BGE-M3 indexes now use the reference tokenization. Rebuild them once with `vaultmind index --embed`; MiniLM indexes are unaffected, and `doctor` and `ask` say when a rebuild is needed (#498).
+- `vaultmind index --embed` shows progress while it embeds the passages of long notes. That stage can take longer than the notes themselves, and it printed nothing, so the run looked stuck.
+
 ## [0.10.35] - 2027-01-01
 
 `vaultmind doctor` now checks the signer your agent is configured to send with, and warns when sending and signing in would use different signers.

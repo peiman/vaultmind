@@ -115,7 +115,7 @@ func TestEmbedResolved_UpgradeEmbedTextRewritesEveryNoteAndStampsBoth(t *testing
 	require.Equal(t, 2, res.Embedded)
 	require.Equal(t, 0, res.Errors)
 	require.ElementsMatch(t, []string{"Alpha\n\nalpha body", "Beta\n\nbeta body"}, script.texts)
-	require.Contains(t, buf.String(), "re-embedding 2 notes (titles are now embedded)\n")
+	require.Contains(t, buf.String(), "re-embedding 2 notes (embedding format upgrade)\n")
 
 	db, err = Open(dbPath)
 	require.NoError(t, err)
@@ -317,7 +317,7 @@ func TestEmbedResolved_FreshPartialFailureStampsTextAndRetriesOnlyFailed(t *test
 	require.NoError(t, err)
 	require.Equal(t, res.Errors, res2.Embedded, "the next pass embeds the notes that have no vectors")
 	require.Equal(t, 0, res2.Errors)
-	require.NotContains(t, buf.String(), "titles are now embedded")
+	require.NotContains(t, buf.String(), "embedding format upgrade")
 	require.GreaterOrEqual(t, len(rec.texts), res2.SparseReembedded)
 	require.ElementsMatch(t, failedTexts, rec.texts[res2.SparseReembedded:])
 

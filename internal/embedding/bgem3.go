@@ -132,7 +132,7 @@ func NewBGEM3Embedder(ctx context.Context, cfg HugotConfig) (*BGEM3Embedder, err
 		colbertB:       colbertB,
 		dims:           cfg.Dims,
 		maxTokens:      cfg.MaxTokens,
-		preprocess:     preprocessFor(pipeline),
+		preprocess:     preprocessBGEM3For(pipeline),
 		spanTok:        spanTok,
 		sparseSpecials: specials,
 	}, nil
