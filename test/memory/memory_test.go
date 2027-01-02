@@ -13,6 +13,7 @@ package memory
 import (
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,14 +131,51 @@ const askLoadedModel = int64(1 << 30)
 // Generous: the gate runs on machines shared with other agents' builds.
 const serverReadyDeadline = 90 * time.Second
 
+// waitForSocket waits until the test's server listens on its socket under
+// stateDir. No ask may run before that: an ask that finds no server starts one
+// of its own, and if that one takes the socket first, it answers every ask
+// while the test measures a server that stepped aside.
+func waitForSocket(t *testing.T, stateDir string, exited <-chan struct{}) {
+	t.Helper()
+	deadline := time.Now().Add(serverReadyDeadline)
+	for time.Now().Before(deadline) {
+		select {
+		case <-exited:
+			require.Fail(t, "the server exited before it listened")
+		default:
+		}
+		socks, err := filepath.Glob(filepath.Join(stateDir, "*", "serve", "*.sock"))
+		require.NoError(t, err)
+		for _, sock := range socks {
+			if conn, err := net.Dial("unix", sock); err == nil {
+				_ = conn.Close()
+				return
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	require.Fail(t, "the server did not listen in time", "no socket under %s within %s", stateDir, serverReadyDeadline)
+}
+
+// requireRunning fails when the server has exited. Signalling it would not
+// tell: a child that exited still accepts signal 0 until it is waited for.
+func requireRunning(t *testing.T, exited <-chan struct{}, when string) {
+	t.Helper()
+	select {
+	case <-exited:
+		require.Fail(t, "the server exited "+when)
+	default:
+	}
+}
+
 // waitForServer polls with probe asks until one is answered by the server,
 // failing the test by name if none is within serverReadyDeadline or if the
 // server exits first. A probe that falls back to a local model is retried.
-func waitForServer(t *testing.T, bin string, e []string, vault string, server *exec.Cmd) {
+func waitForServer(t *testing.T, bin string, e []string, vault string, exited <-chan struct{}) {
 	t.Helper()
 	deadline := time.Now().Add(serverReadyDeadline)
 	for attempt := 1; ; attempt++ {
-		require.NoError(t, server.Process.Signal(syscall.Signal(0)), "the server exited before it answered an ask")
+		requireRunning(t, exited, "before it answered an ask")
 		probe := exec.Command(bin, "ask", "readiness probe", "--vault", vault, "--budget", "200")
 		probe.Env = e
 		out, err := probe.CombinedOutput()
@@ -154,7 +192,12 @@ func waitForServer(t *testing.T, bin string, e []string, vault string, server *e
 func TestServe_PeakMemoryStaysInBudgetOver100Asks(t *testing.T) {
 	bin := binary(t)
 	vault, _ := longNoteVault(t)
-	e := env(t)
+	// A short path, so the socket stays in the state dir: a long one moves it
+	// to a shared temp dir (internal/serve SocketPath).
+	stateDir, err := os.MkdirTemp("/tmp", "vm-mem")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(stateDir) })
+	e := append(env(t), "XDG_STATE_HOME="+stateDir)
 	index := exec.Command(bin, "index", "--vault", vault, "--embed")
 	index.Env = e
 	out, err := index.CombinedOutput()
@@ -168,18 +211,22 @@ func TestServe_PeakMemoryStaysInBudgetOver100Asks(t *testing.T) {
 	var serverOut strings.Builder
 	server.Stdout, server.Stderr = &serverOut, &serverOut
 	require.NoError(t, server.Start())
+	exited := make(chan struct{})
+	var exitErr error // read only after exited is closed
+	go func() {
+		exitErr = server.Wait()
+		close(exited)
+	}()
 	t.Cleanup(func() { // a failed assertion below must not leave the server running
 		_ = server.Process.Signal(syscall.SIGTERM)
-		_, _ = server.Process.Wait()
+		<-exited
 	})
 	t.Cleanup(func() { // runs first: report what the server was doing
 		if !t.Failed() {
 			return
 		}
-		if server.Process.Signal(syscall.Signal(0)) == nil {
-			_ = server.Process.Signal(syscall.SIGQUIT) // Go prints every goroutine's stack
-			time.Sleep(time.Second)
-		}
+		_ = server.Process.Signal(syscall.SIGQUIT) // Go prints every goroutine's stack
+		<-exited                                   // the output is complete
 		t.Logf("server output:\n%s", serverOut.String())
 	})
 	// Wait until the server answers instead of sleeping a fixed time: under a
@@ -187,7 +234,8 @@ func TestServe_PeakMemoryStaysInBudgetOver100Asks(t *testing.T) {
 	// the model (#368). The socket path depends on the version string and the
 	// executable (cmd/serve_helpers.go serveSocket), so readiness is judged the
 	// way the asks below are judged: by an ask that does not load the model.
-	waitForServer(t, bin, e, vault, server)
+	waitForSocket(t, stateDir, exited)
+	waitForServer(t, bin, e, vault, exited)
 
 	queries := []string{"memory consolidation during sleep", "how is a batch planned", "reciprocal rank fusion",
 		"what does the noise floor calibrate", "why did the server grow", "spacing and forgetting"}
@@ -200,9 +248,10 @@ func TestServe_PeakMemoryStaysInBudgetOver100Asks(t *testing.T) {
 		// to running here would, and the server's peak would not count it.
 		require.Less(t, peakOf(t, ask.ProcessState), askLoadedModel, "ask %d loaded the model itself: it did not reach the server", i)
 	}
-	require.NoError(t, server.Process.Signal(syscall.Signal(0)), "the server exited during the asks")
+	requireRunning(t, exited, "during the asks")
 	require.NoError(t, server.Process.Signal(syscall.SIGTERM))
-	require.NoError(t, server.Wait())
+	<-exited
+	require.NoError(t, exitErr)
 	peak := peakOf(t, server.ProcessState)
 	t.Logf("serve over 100 asks: peak %d MiB (budget %d MiB)", peak>>20, int64(peakBudget)>>20)
 	require.Greater(t, peak, int64(1<<30), "the server never loaded the model, so it answered no asks")
