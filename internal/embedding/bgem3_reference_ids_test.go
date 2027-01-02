@@ -81,3 +81,30 @@ func TestBGEM3SpansIndexTheOriginalText(t *testing.T) {
 		}
 	}
 }
+
+// BGE-M3 puts the space before a word inside that word's token, so a token's
+// range starts on the space. Every word must still get its tokens, or the
+// salient-word pick for a long query never sees it.
+func TestBGEM3EveryQueryWordGetsATokenFromTheRealTokenizer(t *testing.T) {
+	tok, err := querySpanTokenizerFromBytes(readBGEM3Tokenizer(t), BGEM3MaxTokens)
+	require.NoError(t, err)
+	for _, text := range []string{
+		"how does spreading activation decay in memory over time when the agent sleeps",
+		"first line\nsecond  line\n\nuse ⅓ cup",
+		"東京都庁は新宿区 にあります",
+	} {
+		offsets, _, err := tokenizeSpanWindow(tok, text)
+		require.NoError(t, err)
+		words, tokenWord := alignTokenWords(text, offsets)
+		require.Equal(t, strings.Fields(text), words)
+		seen := make([]bool, len(words))
+		for _, w := range tokenWord {
+			if w >= 0 {
+				seen[w] = true
+			}
+		}
+		for i, word := range words {
+			require.True(t, seen[i], "no token maps to %q in %q", word, text)
+		}
+	}
+}
