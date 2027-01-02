@@ -13,17 +13,17 @@ const (
 	metaKeyEmbedTextFormat = "embed_text_format"
 
 	// EmbedTextFormatCurrent is the stamp the embed path reads (Principle 7).
-	// 2 means the dense vector was computed from the title and the body.
-	// Missing or lower means the vector was computed from the body only.
-	EmbedTextFormatCurrent = 2
+	// 3 means BGE-M3 vectors used the reference tokenizer and normalizer.
+	// 2 means title text was included but BGE-M3 used the old tokenizer.
+	EmbedTextFormatCurrent = 3
 
 	// EmbedTextStaleNotice and EmbedTextStaleRemedy are the words doctor,
 	// ask, and a plain index share. One sentence, one command.
-	EmbedTextStaleNotice = "embeddings predate title embedding; note titles do not count in semantic ranking"
+	EmbedTextStaleNotice = "embeddings were made by an older version; search ranking is less accurate until they are rebuilt"
 	EmbedTextStaleRemedy = "vaultmind index --embed"
 )
 
-// ReadEmbedTextFormat returns the stamp. A missing row is 0, body only.
+// ReadEmbedTextFormat returns the stamp. A missing row is 0, the oldest format.
 func ReadEmbedTextFormat(db *DB) (int, error) {
 	var raw string
 	err := db.QueryRow(`SELECT value FROM meta WHERE key = ?`, metaKeyEmbedTextFormat).Scan(&raw)
@@ -53,9 +53,7 @@ func WriteEmbedTextFormat(db *DB, format int) error {
 	return nil
 }
 
-// EmbedTextStale reports that stored dense vectors predate title embedding.
-// A vault with no dense vectors is not stale: there is nothing old to mix
-// with a query. The decision is the stamp, not the model.
+// EmbedTextStale reports whether stored vectors need the current embed pass.
 func EmbedTextStale(db *DB) (bool, error) {
 	format, err := ReadEmbedTextFormat(db)
 	if err != nil {
@@ -65,8 +63,22 @@ func EmbedTextStale(db *DB) (bool, error) {
 		return false, nil
 	}
 	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM notes WHERE embedding IS NOT NULL`).Scan(&n); err != nil {
-		return false, fmt.Errorf("counting dense embeddings: %w", err)
+	if err := db.QueryRow(`SELECT COUNT(*) FROM notes
+		WHERE embedding IS NOT NULL OR sparse_embedding IS NOT NULL OR colbert_embedding IS NOT NULL`).Scan(&n); err != nil {
+		return false, fmt.Errorf("counting stored embeddings: %w", err)
+	}
+	if n == 0 || format < 2 {
+		return n > 0, nil
+	}
+	return hasBGEM3Vectors(db)
+}
+
+func hasBGEM3Vectors(db *DB) (bool, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM notes
+		WHERE LENGTH(embedding) = ? OR sparse_embedding IS NOT NULL OR colbert_embedding IS NOT NULL`, embedding.BGEM3Dims*4).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("identifying BGE-M3 embeddings: %w", err)
 	}
 	return n > 0, nil
 }
@@ -81,10 +93,10 @@ func EmbedTextStaleFile(dbPath string) (bool, error) {
 	return EmbedTextStale(db)
 }
 
-// embedTextPlan says what this pass does with the title stamp.
+// embedTextPlan says what this pass does with the embed-text stamp.
 // upgrade re-embeds every note and skips the sparse-only migration.
 // writeText is a vault that was not stale on the way in. The text stamp is
-// written before EmbedNotes, so a failed batch cannot leave title vectors
+// written before EmbedNotes, so a failed batch cannot leave mixed-format vectors
 // under stamp 0.
 type embedTextPlan struct {
 	upgrade   bool
@@ -117,9 +129,8 @@ func (idx *Indexer) prepareEmbedText(dbPath string) (embedTextPlan, error) {
 	return plan, nil
 }
 
-// stampTextIfCurrent writes the text stamp before EmbedNotes when the vault
-// was not stale. Notes embedded after this are title vectors. Notes a batch
-// does not store have no vectors. The stamp matches either way.
+// stampTextIfCurrent writes the current text stamp before EmbedNotes when the
+// vault was not stale. Notes a batch does not store have no vectors.
 func stampTextIfCurrent(plan embedTextPlan, dbPath string) error {
 	if !plan.writeText {
 		return nil
@@ -136,7 +147,7 @@ func writeEmbedTextStamp(dbPath string) error {
 	return WriteEmbedTextFormat(db, EmbedTextFormatCurrent)
 }
 
-// writeUpgradeStamps records both stamps after a title upgrade. Sparse is
+// writeUpgradeStamps records both stamps after a full text upgrade. Sparse is
 // written first: a failure there leaves the text stamp unset, so the next
 // index --embed tries the whole pass again.
 func writeUpgradeStamps(dbPath, model string) error {

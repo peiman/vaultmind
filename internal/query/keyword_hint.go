@@ -66,7 +66,7 @@ func WriteSparseFormatStaleNotice(w io.Writer) {
 	_, _ = fmt.Fprintf(w, "  run: %s\n", index.SparseFormatStaleRemedy)
 }
 
-// WriteEmbedTextStaleNotice says stored vectors predate title embedding, and
+// WriteEmbedTextStaleNotice says stored vectors predate the current format, and
 // names the one command that rewrites them. The caller prints it before the
 // results, on the output the reader sees.
 //

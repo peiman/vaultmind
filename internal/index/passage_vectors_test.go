@@ -255,3 +255,24 @@ func TestPassageVectors_CapsSymbolRunsLikeTheNote(t *testing.T) {
 	}
 	assert.True(t, sawBorder, "the unit holding the symbol run must still be embedded")
 }
+
+// The passage stage can take longer than the note stage. Without its own lines
+// an index run looks stuck after "embedded N/N notes".
+func TestPassageVectors_PrintsProgressPerNote(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "index.db")
+	db, err := index.Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	raw := strings.Repeat("prose ", 120)
+	for _, id := range []string{"a", "b"} {
+		require.NoError(t, index.StoreNote(db, index.NoteRecord{ID: id, Path: id + ".md", BodyRaw: raw, BodyText: raw}))
+	}
+	var progress strings.Builder
+	idxr := index.NewIndexer(t.TempDir(), path, nil)
+	idxr.Progress = &progress
+	emb := &passageRecordingEmbedder{fakeFullEmbedder: fakeFullEmbedder{fakeDenseEmbedder{dims: 4}}}
+	res, err := idxr.EmbedNotes(context.Background(), path, emb)
+	require.NoError(t, err)
+	require.Equal(t, 2, res.PassageEmbedded)
+	assert.Regexp(t, `embedded 2/2 notes \(\d+s\)\nembedded passages of 1/2 notes \(\d+s\)\nembedded passages of 2/2 notes \(\d+s\)\n$`, progress.String())
+}

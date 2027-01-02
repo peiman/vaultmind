@@ -3,6 +3,9 @@ package index
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"time"
 
 	"github.com/peiman/vaultmind/internal/embedding"
 	"github.com/peiman/vaultmind/internal/parser"
@@ -138,7 +141,7 @@ func storePassageNote(db *DB, n passageNote, vectors [][]float32) error {
 	return tx.Commit()
 }
 
-func finishPassageEmbedding(ctx context.Context, db *DB, e embedding.Embedder, result *EmbedResult, backfill int) (*EmbedResult, error) {
+func (idx *Indexer) finishPassageEmbedding(ctx context.Context, db *DB, e embedding.Embedder, result *EmbedResult, backfill int) (*EmbedResult, error) {
 	if !supportsPassageVectors(e) {
 		return result, nil
 	}
@@ -147,11 +150,22 @@ func finishPassageEmbedding(ctx context.Context, db *DB, e embedding.Embedder, r
 	if err != nil {
 		return result, err
 	}
+	start := time.Now()
 	for _, n := range notes {
 		if err := embedPassageNote(ctx, db, e, n); err != nil {
 			return result, err
 		}
 		result.PassageEmbedded++
+		reportPassageProgress(idx.Progress, result.PassageEmbedded, len(notes), time.Since(start))
 	}
 	return result, nil
+}
+
+// reportPassageProgress writes one line per finished note. This stage can take
+// longer than the note stage, and a silent run looks stuck.
+func reportPassageProgress(w io.Writer, done, total int, elapsed time.Duration) {
+	if w == nil {
+		w = os.Stderr
+	}
+	_, _ = fmt.Fprintf(w, "embedded passages of %d/%d notes (%ds)\n", done, total, int(elapsed.Seconds()))
 }

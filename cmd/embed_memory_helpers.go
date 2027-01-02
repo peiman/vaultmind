@@ -34,7 +34,7 @@ var exitOverMemory = func(w io.Writer, used, limit int64) {
 }
 
 // runIndexEmbed is the index --embed pass. It may re-embed the vault once
-// when stored vectors predate title embedding. A note write does not call
+// when stored vectors predate the current embed format. A note write does not call
 // this, and must not: that re-embed is what drove a process past 100 GB.
 func runIndexEmbed(cmd *cobra.Command, idxr *index.Indexer, dbPath, model string, full bool) (*index.EmbedResult, error) {
 	idxr.UpgradeEmbedText = true

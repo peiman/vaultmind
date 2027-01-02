@@ -45,8 +45,8 @@ type IndexResult struct {
 	// does not load a model. Absent when the stamp is current or there is no
 	// sparse column.
 	SparseFormatStale bool `json:"sparse_format_stale,omitempty"`
-	// EmbedTextStale is set by a plain index when stored dense vectors predate
-	// title embedding. The index does not rewrite them and does not load a
+	// EmbedTextStale is set by a plain index when stored vectors predate the
+	// current embed format. The index does not rewrite them and does not load a
 	// model. Absent when the stamp is current or the vault has no embeddings.
 	EmbedTextStale bool `json:"embed_text_stale,omitempty"`
 }
@@ -145,7 +145,7 @@ func (idx *Indexer) RunEmbed(ctx context.Context, dbPath, model string, full boo
 		}
 	} else {
 		// Incremental: refuse a model switch that would mix dimensions, then
-		// skip the model load when nothing is pending, the title stamp is
+		// skip the model load when nothing is pending, the embed-text stamp is
 		// not being upgraded, and the sparse column is not an older format.
 		//nolint:contextcheck // skipIncrementalEmbed opens the index; Open does not take a context
 		skip, res, err := skipIncrementalEmbed(dbPath, model, idx.UpgradeEmbedText)
@@ -236,7 +236,7 @@ func (idx *Indexer) RunEmbed(ctx context.Context, dbPath, model string, full boo
 // out from RunEmbed so the purge→re-embed round-trip is testable with an injected
 // embedder (RunEmbed itself constructs a real, ~2.2GB one).
 func (idx *Indexer) embedResolved(ctx context.Context, dbPath string, embedder embedding.Embedder, modelUsed string, full bool) (*EmbedResult, error) {
-	// Read the title stamp before a --full purge. Purge clears dense rows,
+	// Read the text stamp before a --full purge. Purge clears dense rows,
 	// and a stale vault would then look fresh.
 	//nolint:contextcheck // prepareEmbedText opens the index; Open does not take a context
 	plan, perr := idx.prepareEmbedText(dbPath)
@@ -261,7 +261,7 @@ func (idx *Indexer) embedResolved(ctx context.Context, dbPath string, embedder e
 	}
 	// The text stamp goes on before any note is embedded when the vault was
 	// not stale. A failed batch, or a memory-guard exit in the middle of the
-	// pass, then cannot make the vault look like body-only vectors.
+	// pass, then cannot make the vault look like mixed-format vectors.
 	//nolint:contextcheck // stampTextIfCurrent opens the index; Open does not take a context
 	if serr := stampTextIfCurrent(plan, dbPath); serr != nil {
 		return &EmbedResult{SparseReembedded: upgraded, Model: modelUsed}, serr
@@ -337,7 +337,7 @@ func stampCurrentSparse(dbPath, model string, upgraded int, res *EmbedResult) er
 }
 
 // hasBGEM3Embeddings reports whether the vault already holds any bge-m3
-// embeddings (sparse or colbert columns populated). Used to refuse a
+// embeddings (1024-d dense, sparse, or ColBERT). Used to refuse a
 // bge-m3 to minilm fallback that would otherwise create a mixed-model index.
 //
 //nolint:contextcheck // Open does not accept a context; this is a fast count query, not the heavy embed pass
@@ -347,11 +347,7 @@ func hasBGEM3Embeddings(dbPath string) (bool, error) {
 		return false, fmt.Errorf("opening index database for bge-m3 check: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	var n int
-	if err := db.QueryRow("SELECT COUNT(*) FROM notes WHERE sparse_embedding IS NOT NULL OR colbert_embedding IS NOT NULL").Scan(&n); err != nil {
-		return false, fmt.Errorf("counting bge-m3 embeddings: %w", err)
-	}
-	return n > 0, nil
+	return hasBGEM3Vectors(db)
 }
 
 // embedderCtor constructs an Embedder; abstracted so loadEmbedder's fallback
@@ -1110,7 +1106,7 @@ func (idx *Indexer) EmbedNotes(ctx context.Context, dbPath string, embedder embe
 	}
 
 	if len(pending) == 0 {
-		return finishPassageEmbedding(ctx, db, embedder, result, backfill)
+		return idx.finishPassageEmbedding(ctx, db, embedder, result, backfill)
 	}
 
 	// Process in batches. BGE-M3 memory grows with the padded tokens in a
@@ -1270,7 +1266,7 @@ func (idx *Indexer) EmbedNotes(ctx context.Context, dbPath string, embedder embe
 	if err := clearNoteVectors(db, unrewritten); err != nil {
 		return result, err
 	}
-	return finishPassageEmbedding(ctx, db, embedder, result, backfill)
+	return idx.finishPassageEmbedding(ctx, db, embedder, result, backfill)
 }
 
 // ResolveLinks updates unresolved links by matching dst_raw against note IDs,

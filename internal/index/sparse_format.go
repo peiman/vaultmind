@@ -255,7 +255,7 @@ func sparseFormatBlocksLazy(dbPath, model string) (bool, error) {
 
 // skipIncrementalEmbed reports whether RunEmbed should return before loading
 // the model. skip is false when notes are pending, when upgradeText is set
-// and stored embeddings predate title embedding, or when the sparse column
+// and stored embeddings predate the current embed format, or when the sparse column
 // is stale. upgradeText is false on a note write: that path must not load
 // the model just to re-embed a vault.
 func skipIncrementalEmbed(dbPath, model string, upgradeText bool) (skip bool, res EmbedResult, err error) {

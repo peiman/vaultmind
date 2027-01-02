@@ -227,7 +227,7 @@ func writeEmbedTextWarning(w io.Writer, emb *query.DoctorEmbeddings, issues *que
 	return writeRunLine(w, indexCommand(issues, embedTextRunCommand(vaultPath)))
 }
 
-// embedTextRunCommand is the shared stale-title remedy with this vault's
+// embedTextRunCommand is the shared stale-embedding remedy with this vault's
 // path. An empty path keeps the remedy alone. The words come from
 // index.EmbedTextStaleRemedy so doctor, ask, and index name one command.
 func embedTextRunCommand(vaultPath string) string {
