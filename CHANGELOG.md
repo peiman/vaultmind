@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.36] - 2027-01-02
+
 ### Fixed
 
 - BGE-M3 text is now split exactly as the model's reference tokenizer splits it, line breaks and special characters included. Rebuild BGE-M3 indexes once with `vaultmind index --embed`; MiniLM indexes are unaffected, and `doctor` and `ask` say when a rebuild is needed (#498).
@@ -3375,7 +3377,8 @@ maintainer-only CI steps — both corrected in 0.1.3. Kept here for the record; 
 not install.
 
 
-[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.35...HEAD
+[Unreleased]: https://github.com/peiman/vaultmind/compare/v0.10.36...HEAD
+[0.10.36]: https://github.com/peiman/vaultmind/compare/v0.10.35...v0.10.36
 [0.10.35]: https://github.com/peiman/vaultmind/compare/v0.10.34...v0.10.35
 [0.10.34]: https://github.com/peiman/vaultmind/compare/v0.10.33...v0.10.34
 [0.10.33]: https://github.com/peiman/vaultmind/compare/v0.10.32...v0.10.33
